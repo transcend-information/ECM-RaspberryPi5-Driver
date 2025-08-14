@@ -1,92 +1,125 @@
-# Install package
 
+````markdown
+# 📷 Camera Installer for Raspberry Pi
 
+一款為 Raspberry Pi 設計的 **相機驅動安裝精靈**，支援一鍵安裝、卸載與驅動切換。  
+目前支援 **GC2093**、**IMX675** 兩款感測器，並支援：
+  - CLI Dry-run 模式（`-n|--dry-run`，預覽不執行）  
+  - 動態偵測 `/boot/firmware/config.txt` 或 `/boot/config.txt`  
+  - 自動清理 7 天前的舊日誌  
+  - `.deb` 安裝包 與 GUI 向導 (`camera-wizard`)
 
-## Getting started
+---
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## 🚀 特色功能
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+- 🧙 圖形化安裝精靈 (`camera-wizard`)
+- ✅ 支援 GC2093 / IMX675 驅動切換與安裝
+- 🔄 overlay 切換自動處理
+- 🛠 支援 CLI Dry-run (`-n|--dry-run`)
+- 🗂 動態偵測 config 檔路徑
+- 🧹 自動清理 7 天前舊日誌
+- 📦 提供 .deb 安裝包，支援桌面捷徑與主選單整合
+- 📄 詳細安裝記錄與錯誤日誌輸出
 
-## Add your files
+---
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
+## 🛠 安裝方式
 
+### A. 使用 `.deb` 安裝包（推薦）
+
+```bash
+sudo dpkg -i camera-installer_1.0.0_arm64.deb
+````
+
+安裝後，您可以直接在桌面主選單或終端機執行：
+
+```bash
+camera-wizard
 ```
-cd existing_repo
-git remote add origin http://10.16.2.48/firmware/embedded-camera-module/raspberry-pi/install-package.git
-git branch -M main
-git push -uf origin main
+
+### B. 原始碼安裝方式
+
+```bash
+tar zxvf camera-installer-1.0.0.tar.gz
+cd camera-installer-1.0.0
+make wizard
 ```
 
-## Integrate with your tools
+---
 
-- [ ] [Set up project integrations](http://10.16.2.48/firmware/embedded-camera-module/raspberry-pi/install-package/-/settings/integrations)
+## 📋 常用指令一覽
 
-## Collaborate with your team
+```bash
+make env-check         # 環境檢查
+make wizard            # 啟動安裝精靈
+make port-gc2093       # 安裝 GC2093 驅動
+make port-imx675       # 安裝 IMX675 驅動
+make switch-gc2093     # 切換至 GC2093 overlay
+make switch-imx675     # 切換至 IMX675 overlay
+make rollback          # 回滾 libcamera 修改
+make uninstall         # 卸載驅動與復原設定
+make release           # 打包 tar.gz 版本
+make deb               # 打包 .deb 套件
+make clean             # 清除 build/Log 等暫存檔
+```
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Automatically merge when pipeline succeeds](https://docs.gitlab.com/ee/user/project/merge_requests/merge_when_pipeline_succeeds.html)
+---
 
-## Test and Deploy
+## 🗂 專案結構簡介
 
-Use the built-in continuous integration in GitLab.
+```bash
+camera-installer/
+├── Makefile                  # 一鍵執行入口 (make env-check, wizard, port-*, clean…)
+├── VERSION                   # 當前版本號
+├── README.md                 # 本說明文件
+├── CHANGELOG.md              # 版本更新日誌
+├── scripts/                  # 所有安裝與邏輯腳本
+│   ├── common.sh             # 共用：日誌、錯誤捕捉、Dry-run、權限檢查
+│   ├── env_check.sh          # 環境檢查
+│   ├── build_libcamera.sh    # libcamera build
+│   ├── install_driver.sh     # 通用驅動安裝腳本
+│   ├── install_all.sh        # 一鍵全量安裝
+│   ├── uninstall_drivers.sh  # 驅動卸載
+│   ├── rollback.sh           # libcamera 回滾
+│   ├── one_click.sh          # CLI 分發腳本
+│   ├── switch_sensor.sh      # overlay 切換
+│   └── wizard.sh             # whiptail 向導
+├── drivers/                  # 感測器驅動檔案 (gc2093, imx675)
+├── libcamera_patch/          # libcamera 修改檔
+└── debian/                   # .deb 打包描述檔案
+├── camera-installer_1.0.0_arm64.deb  # 打包後的 .deb 安裝包
+└── camera-installer-1.0.0.tar.gz      # 打包後
+```
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/index.html)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing(SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+---
 
-***
+## 🖥 桌面整合功能
 
-# Editing this README
+若使用 `.deb` 安裝，會自動新增：
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thank you to [makeareadme.com](https://www.makeareadme.com/) for this template.
+* `/usr/bin/camera-wizard`：快捷啟動指令
+* `/usr/share/applications/camera-wizard.desktop`：桌面圖標
+* 可從開始選單搜尋「Camera Installer」直接啟動
 
-## Suggestions for a good README
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+---
 
-## Name
-Choose a self-explaining name for your project.
+## 📜 版本更新
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+請參考 [`CHANGELOG.md`](./CHANGELOG.md) 了解每個版本的變更細節。
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+目前版本：`1.0.1`
+發布日期：2025-06-23
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+---
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+## 🧑‍💻 開發者指引
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+```bash
+make release     # 打包 tarball
+make deb         # 打包 Debian 安裝包
+```
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+可手動複製 `.deb` 至測試環境並執行 `sudo dpkg -i ...` 測試功能是否正常。
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+---

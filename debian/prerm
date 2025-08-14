@@ -1,0 +1,15 @@
+#!/bin/sh
+set -e
+
+# 卸载 kernel module
+modprobe -r gc2093 2>/dev/null || true
+modprobe -r imx675 2>/dev/null || true
+
+# 删除 overlays
+rm -f /boot/firmware/overlays/gc2093.dtbo
+rm -f /boot/firmware/overlays/imx675.dtbo
+
+# 更新模块依赖
+depmod
+
+exit 0

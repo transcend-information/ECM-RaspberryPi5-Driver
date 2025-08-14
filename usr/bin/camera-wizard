@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+exec /usr/share/camera-installer/scripts/wizard.sh "$@"
