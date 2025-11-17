@@ -7,6 +7,14 @@ PREFIX="$PROJECT_ROOT"
 LIBCAMERA_DIR="$PREFIX/libcamera"
 PATCH_DIR="$PREFIX/libcamera_patch"
 
+# libcamera 來源與版本設定
+LIBCAMERA_REPO="https://github.com/raspberrypi/libcamera.git"
+
+# 建議：用 RPi 發行版 tag
+# 若只想鎖在 v0.5.2，也可以改成 v0.5.2
+LIBCAMERA_TAG="v0.5.2+rpt20250903"
+# LIBCAMERA_TAG="v0.5.2"
+
 # libcamera 開源中的 IPA JSON 目錄
 IPA_PISP_SRC="$LIBCAMERA_DIR/src/ipa/rpi/pisp"
 IPA_VC4_SRC="$LIBCAMERA_DIR/src/ipa/rpi/vc4"
@@ -15,11 +23,17 @@ SENSOR_PROP_SRC="$PATCH_DIR/camera_sensor_properties.cpp"
 SENSOR_PROP_DST="$LIBCAMERA_DIR/src/libcamera/sensor/camera_sensor_properties.cpp"
 
 # 1. Clone / update
-if [[ ! -d "$LIBCAMERA_DIR" ]]; then
-  do_cmd "git clone https://github.com/raspberrypi/libcamera.git \"$LIBCAMERA_DIR\""
+# --- 取得固定版本的 libcamera 原始碼 --- #
+
+if [[ ! -d "$LIBCAMERA_DIR/.git" ]]; then
+  echo "[$SCRIPT_NAME] libcamera source not found, cloning..."
+  do_cmd "git clone \"$LIBCAMERA_REPO\" \"$LIBCAMERA_DIR\""
 fi
-do_cmd "git -C \"$LIBCAMERA_DIR\" fetch"
-do_cmd "git -C \"$LIBCAMERA_DIR\" reset --hard origin/main"
+
+# 更新 tags 並切到指定版本
+do_cmd "git -C \"$LIBCAMERA_DIR\" fetch --all --tags"
+do_cmd "git -C \"$LIBCAMERA_DIR\" checkout \"$LIBCAMERA_TAG\""
+do_cmd "git -C \"$LIBCAMERA_DIR\" reset --hard \"$LIBCAMERA_TAG\""
 
 # —— 2. 應用補丁 —— #
 # 2.1 Copy JSON 到 IPA 目錄
@@ -44,10 +58,11 @@ do_cmd "cp \"$SENSOR_PROP_SRC\" \"$SENSOR_PROP_DST\""
 # 3. Build with Meson / Ninja
 pushd "$LIBCAMERA_DIR" >/dev/null
 
+# 印出實際 build 的 libcamera 版本
+do_cmd "git -C \"$LIBCAMERA_DIR\" describe --tags --always"
 # 移除 -Derror_on_warnings，僅保留 --wipe
-do_cmd "meson setup build --wipe"
-# 增加並行度
-do_cmd "ninja -j$(nproc) -C build"
+do_cmd "meson setup build --wipe -Derror_on_warnings=false"
+do_cmd "ninja -C build"
 do_cmd "sudo ninja -C build install"
 do_cmd "sudo ldconfig"
 do_cmd "sudo depmod"

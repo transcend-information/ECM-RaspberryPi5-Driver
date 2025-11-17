@@ -1,22 +1,25 @@
 # Makefile
+# Makefile
 VERSION := $(shell cat VERSION)
+LIBCAMERA_TAG := v0.5.2+rpt20250903
 
 .PHONY: help env-check wizard port-all port-gc2093 port-imx675 uninstall rollback \
         clean release deb VERSION
 
 help:
+	@echo "camera-installer $(VERSION) (libcamera $(LIBCAMERA_TAG))"
 	@echo "Usage: make <target>"
+	@echo ""
 	@echo "  help            Show this message"
-	@echo "  env-check       Check environment"
-	@echo "  wizard          Launch interactive wizard"
-	@echo "  port-all        Install all drivers"
-	@echo "  port-gc2093     Install GC2093 driver"
-	@echo "  port-imx675     Install IMX675 driver"
-	@echo "  uninstall       Uninstall all drivers"
-	@echo "  rollback        Roll back libcamera"
-	@echo "  clean     		 Remove old artifacts and logs"
-	@echo "  release   		 Build source tarball"
-	@echo "  deb       		 Build Debian .deb package"
+	@echo "  env-check       Check build/runtime environment"
+	@echo "  wizard          Launch interactive wizard (whiptail UI)"
+	@echo "  port-all        Install libcamera and all supported drivers"
+	@echo "  port-gc2093     Install GC2093 driver only"
+	@echo "  port-imx675     Install IMX675 driver only"
+	@echo "  uninstall       Uninstall all drivers and overlays"
+	@echo "  rollback        Roll back libcamera to backed-up version"
+	@echo "  deb             Build Debian package: camera-installer_$(VERSION)_arm64.deb"
+	@echo "  release         Create source tar.gz and Debian package for release"
 
 env-check:
 	@bash usr/share/camera-installer/scripts/env_check.sh
@@ -73,6 +76,10 @@ deb: release
 	@rm -rf package
 	@echo "Debian package: camera-installer_$(VERSION)_arm64.deb"
 
+info:
+	@echo "camera-installer version : $(VERSION)"
+	@echo "libcamera base version   : $(LIBCAMERA_TAG)"
+
 VERSION:
 	@echo $(VERSION)
-
+	

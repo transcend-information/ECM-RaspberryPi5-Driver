@@ -8,6 +8,7 @@
   - 動態偵測 `/boot/firmware/config.txt` 或 `/boot/config.txt`  
   - 自動清理 7 天前的舊日誌  
   - `.deb` 安裝包 與 GUI 向導 (`camera-wizard`)
+  - **固定使用 `raspberrypi/libcamera` 的 `v0.5.2+rpt20250903` 作為基底版本，由安裝腳本自動 checkout**
 
 ---
 
@@ -21,6 +22,20 @@
 - 🧹 自動清理 7 天前舊日誌
 - 📦 提供 .deb 安裝包，支援桌面捷徑與主選單整合
 - 📄 詳細安裝記錄與錯誤日誌輸出
+
+---
+
+## 🔧 libcamera 版本策略
+
+- 本專案會從 `https://github.com/raspberrypi/libcamera.git` 取得原始碼。  
+- 安裝腳本 **不再追隨 upstream `main` 分支**，而是固定 checkout 至：
+  - `LIBCAMERA_TAG = v0.5.2+rpt20250903`
+- 每次執行 `build_libcamera.sh` 會：
+  - 確認 `libcamera/` 存在，否則自動 `git clone`  
+  - 透過 `git fetch --all --tags` 更新 tags  
+  - `git checkout` + `git reset --hard` 到 `v0.5.2+rpt20250903`  
+  - 套用 `drivers/` 與 `libcamera_patch/` 中的 JSON / cam_helper / sensor properties 變更，並重新 build + install  
+- 安裝 Log 中會額外記錄 `git describe --tags --always` 的輸出，方便日後追蹤實際使用的 libcamera 版本。
 
 ---
 
@@ -108,9 +123,9 @@ camera-installer/
 
 請參考 [`CHANGELOG.md`](./CHANGELOG.md) 了解每個版本的變更細節。
 
-目前版本：`1.0.1`
-發布日期：2025-06-23
-
+目前版本：`1.0.2`
+發布日期：2025-11-17
+libcamera 基底版本：`v0.5.2+rpt20250903`（raspberrypi/libcamera）
 ---
 
 ## 🧑‍💻 開發者指引
@@ -118,6 +133,10 @@ camera-installer/
 ```bash
 make release     # 打包 tarball
 make deb         # 打包 Debian 安裝包
+# 查看目前安裝的 libcamera 版本
+pkg-config --modversion libcamera
+# 查看專案記錄的 installer / libcamera 版本（需在專案根目錄）
+make info    # 若你在 Makefile 中有新增 info target
 ```
 
 可手動複製 `.deb` 至測試環境並執行 `sudo dpkg -i ...` 測試功能是否正常。

@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.2] – 2025-11-17
+### Added
+- `build_libcamera.sh`：加入 `LIBCAMERA_REPO`、`LIBCAMERA_TAG` 參數，支援明確指定 libcamera 來源與版本。
+- `build_libcamera.sh`：新增 `git describe --tags --always` 日誌輸出，安裝 Log 中會記錄實際 build 的 libcamera 版本，方便後續問題追蹤與版本比對。
+
+### Changed
+- `build_libcamera.sh`：由追隨 `origin/main` 改為固定 checkout 至 `LIBCAMERA_TAG`（預設為 `v0.5.2+rpt20250903`），確保安裝結果在不同時間點具有一致性與可重現性。
+- `libcamera_patch.sh`：改為使用與 `build_libcamera.sh` 相同的 `LIBCAMERA_REPO`、`LIBCAMERA_TAG` 設定，避免不同腳本產生 libcamera 版本不一致的情況。
+- 文件：更新 `VERSION` 為 `1.0.2`，並在 `README.md`／安裝說明中標註目前預設依賴的 libcamera 版本為 `v0.5.2+rpt20250903`。
+
+### Fixed
+- 修正先前因直接追隨 upstream `main` 分支，覆蓋安裝時 libcamera 版本會隨時間飄移的問題；現在重新執行安裝腳本不會意外升級 libcamera，降低環境差異帶來的風險。
+
 ## [1.0.1] – 2025-08-14
 ### Added
 - `install_driver.sh`：對 **GC2093** 新增 **雙基底安裝**（`/lib/modules` 與 `/usr/lib/modules` 若為不同實體路徑則皆安裝），確保多種發行版或佈局下都能載入驅動。

@@ -5,6 +5,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 # 腳本名稱
 SCRIPT_NAME="libcamera_patch"
 
+LIBCAMERA_REPO="https://github.com/raspberrypi/libcamera.git"
+LIBCAMERA_TAG="v0.5.2+rpt20250903"
+
 # 必须 root
 if [[ $EUID -ne 0 ]]; then
   echo "[${SCRIPT_NAME}][ERROR] Please run as root or via sudo" >&2
@@ -22,7 +25,11 @@ do_cmd "sudo apt-get autoremove --purge -y"
 
 ### —— 2. Clone 最新 libcamera —— ###
 do_cmd "rm -rf \"$LIBCAMERA_DIR\""
-do_cmd "git clone https://github.com/raspberrypi/libcamera.git \"$LIBCAMERA_DIR\""
+do_cmd "rm -rf \"$LIBCAMERA_DIR\""
+do_cmd "git clone \"$LIBCAMERA_REPO\" \"$LIBCAMERA_DIR\""
+do_cmd "git -C \"$LIBCAMERA_DIR\" fetch --all --tags"
+do_cmd "git -C \"$LIBCAMERA_DIR\" checkout \"$LIBCAMERA_TAG\""
+do_cmd "git -C \"$LIBCAMERA_DIR\" reset --hard \"$LIBCAMERA_TAG\""
 
 ### —— 3. 套用 sensor 補丁 —— ###
 for sensor in gc2093 imx675; do
