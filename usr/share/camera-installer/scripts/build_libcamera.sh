@@ -2,7 +2,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 #此腳本用於安裝 libcamera 並套用 sensor 補丁
 
-# —— 常量 —— #
+# 腳本名稱
 PREFIX="$PROJECT_ROOT"
 LIBCAMERA_DIR="$PREFIX/libcamera"
 PATCH_DIR="$PREFIX/libcamera_patch"
@@ -10,8 +10,7 @@ PATCH_DIR="$PREFIX/libcamera_patch"
 # libcamera 來源與版本設定
 LIBCAMERA_REPO="https://github.com/raspberrypi/libcamera.git"
 
-# 建議：用 RPi 發行版 tag
-# 若只想鎖在 v0.5.2，也可以改成 v0.5.2
+# 用 RPi 發行版 tag
 LIBCAMERA_TAG="v0.5.2+rpt20250903"
 # LIBCAMERA_TAG="v0.5.2"
 
@@ -23,15 +22,21 @@ SENSOR_PROP_SRC="$PATCH_DIR/camera_sensor_properties.cpp"
 SENSOR_PROP_DST="$LIBCAMERA_DIR/src/libcamera/sensor/camera_sensor_properties.cpp"
 
 # 1. Clone / update
-# --- 取得固定版本的 libcamera 原始碼 --- #
+# --- 取得 / 清理 / 切換到固定版本的 libcamera 原始碼 --- #
 
 if [[ ! -d "$LIBCAMERA_DIR/.git" ]]; then
   echo "[$SCRIPT_NAME] libcamera source not found, cloning..."
   do_cmd "git clone \"$LIBCAMERA_REPO\" \"$LIBCAMERA_DIR\""
 fi
 
-# 更新 tags 並切到指定版本
+# 先抓最新的 tags
 do_cmd "git -C \"$LIBCAMERA_DIR\" fetch --all --tags"
+
+# 把之前 build 留下的修改都清掉
+do_cmd "git -C \"$LIBCAMERA_DIR\" reset --hard"
+do_cmd "git -C \"$LIBCAMERA_DIR\" clean -fdx"
+
+# 再切到指定 tag，並確保工作目錄是乾淨的
 do_cmd "git -C \"$LIBCAMERA_DIR\" checkout \"$LIBCAMERA_TAG\""
 do_cmd "git -C \"$LIBCAMERA_DIR\" reset --hard \"$LIBCAMERA_TAG\""
 
@@ -60,8 +65,8 @@ pushd "$LIBCAMERA_DIR" >/dev/null
 
 # 印出實際 build 的 libcamera 版本
 do_cmd "git -C \"$LIBCAMERA_DIR\" describe --tags --always"
-# 移除 -Derror_on_warnings，僅保留 --wipe
-do_cmd "meson setup build --wipe -Derror_on_warnings=false"
+LIBDIR=$(pkg-config --variable=libdir libcamera 2>/dev/null || echo "/usr/lib/aarch64-linux-gnu")
+do_cmd "meson setup build --wipe --prefix=/usr --libdir=\"$LIBDIR\""
 do_cmd "ninja -C build"
 do_cmd "sudo ninja -C build install"
 do_cmd "sudo ldconfig"
