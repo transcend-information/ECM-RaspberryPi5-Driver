@@ -86,13 +86,15 @@ while true; do
       ;;
     6)
       SENSOR=$(whiptail --title "$SCRIPT_NAME" --menu "Choose sensor:" \
-        10 60 2 \
-        ECM100- gc2093 "GC2093" \
-        ECM300- imx675 "IMX675" 3>&1 1>&2 2>&3)
+        15 60 2 \
+        gc2093 "ECM100 (GC2093)" \
+        imx675 "ECM300 (IMX675)" 3>&1 1>&2 2>&3)
       if [[ "$SENSOR" =~ ^(gc2093|imx675)$ ]]; then
         sudo bash "$SCRIPTS_DIR/switch_sensor.sh" "$SENSOR" \
           $([ "${DRY:-0}" -eq 1 ] && echo "-n")
         whiptail --msgbox "$SENSOR overlay switched. Please reboot." 8 50
+      else
+        whiptail --msgbox "Unknown sensor tag: $SENSOR" 8 60
       fi
       ;;
     7)
