@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=ECM For Raspberry Pi
+Comment=Install, inspect and diagnose Transcend ECM cameras
+Comment[zh_TW]=安裝、檢查與診斷創見 ECM 相機
+Exec=/usr/bin/ecm-camera --desktop
+TryExec=/usr/bin/ecm-camera
+Terminal=false
+Icon=camera-photo
+Categories=Utility;
+Keywords=ECM;Transcend;GC2093;IMX675;camera;Raspberry Pi;
+StartupNotify=false

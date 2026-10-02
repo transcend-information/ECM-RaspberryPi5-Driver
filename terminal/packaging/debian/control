@@ -1,0 +1,18 @@
+Package: transcend-ecm-terminal
+Version: 0.1.1~rc3-1
+Section: utils
+Priority: optional
+Architecture: arm64
+Maintainer: Transcend ECM Engineering <ecm-package@example.invalid>
+Depends: bash, python3 (>= 3.9), sudo, kmod, libc-bin, coreutils, procps, util-linux, initramfs-tools-core
+Recommends: v4l-utils
+Suggests: x-terminal-emulator
+Description: ECM camera installation and diagnostics for Raspberry Pi
+ Terminal menu for inspecting the system, deploying supplied precompiled
+ GC2093 or IMX675 camera components, selecting the boot overlay, updating
+ the matching camera runtime, testing images, and exporting diagnostics.
+ Installing this package only installs the tool and its supplied payloads.
+ Sensor deployment and runtime changes require a separate explicit action.
+ No driver build, camera launch, module load, or reboot runs during package
+ installation. Camera drivers, installation records, and backups created
+ by the tool are retained when this package is removed.

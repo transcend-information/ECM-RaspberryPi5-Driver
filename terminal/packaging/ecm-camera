@@ -1,0 +1,48 @@
+#!/usr/bin/python3
+"""Desktop and SSH entry point; privilege elevation stays inside the tool."""
+import subprocess
+import sys
+
+args = sys.argv[1:]
+desktop = bool(args and args[0] == "--desktop")
+if desktop:
+    args = args[1:]
+    sys.path.insert(0, "/usr/lib/transcend-ecm-terminal")
+    from ecm.desktop import launch
+    sys.exit(launch(args, child_argv=["/usr/bin/ecm-camera", "--desktop-child"]))
+desktop_child = bool(args and args[0] == "--desktop-child")
+if desktop_child:
+    args = args[1:]
+font_warning = bool(desktop_child and args and args[0] == "--desktop-font-warning")
+if font_warning:
+    args = args[1:]
+sys.path.insert(0, "/usr/lib/transcend-ecm-terminal")
+try:
+    from ecm.preferences import load_language
+    language = load_language()
+except ImportError:
+    language = "en"
+for index, arg in enumerate(args):
+    if arg == "--lang" and index + 1 < len(args):
+        language = args[index + 1]
+    elif arg.startswith("--lang="):
+        language = arg.split("=", 1)[1]
+english = language != "zh-TW"
+if font_warning:
+    print("Desktop font size could not be set to 12 pt; using your terminal settings." if english else
+          "無法套用桌面 12pt 字號，已沿用您目前的終端機設定。", flush=True)
+try:
+    status = subprocess.call([
+        sys.executable, "-B", "/usr/lib/transcend-ecm-terminal/launcher.py", *args
+    ])
+except KeyboardInterrupt:
+    status = 130
+except OSError as error:
+    print(str(error), file=sys.stderr)
+    status = 2
+if desktop_child and status and sys.stdin.isatty():
+    try:
+        input("Press Enter to close this window." if english else "操作未完成，請保留上方訊息；按 Enter 關閉視窗。")
+    except (EOFError, KeyboardInterrupt):
+        pass
+sys.exit(status)

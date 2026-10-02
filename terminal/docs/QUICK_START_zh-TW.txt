@@ -1,0 +1,93 @@
+Transcend | ECM For Raspberry Pi
+簡易操作手冊 — 0.1.1 rc3
+
+適用：Raspberry Pi 5、64 位元 aarch64、核心 6.12.25+rpt-rpi-2712。
+相機：ECM100 / GC2093；本版使用單相機。
+
+1. 安裝工具與開啟
+------------------------------
+將以下檔案複製到 Raspberry Pi：
+  transcend-ecm-terminal_0.1.1~rc3-1_arm64.deb
+
+在該檔案所在資料夾開啟 Terminal，執行：
+  sudo apt install ./transcend-ecm-terminal_0.1.1~rc3-1_arm64.deb
+
+依提示輸入目前帳號的密碼。sudo 輸入密碼時不會顯示字元，
+輸入完成後按 Enter 即可。
+
+.deb 只安裝操作工具，不會自動安裝相機配套或重新開機。
+安裝完成後，從應用程式選單的 Accessories／Utility（附屬應用程式）
+開啟「ECM For Raspberry Pi」；分類名稱可能依桌面語言不同。
+亦可在 Pi 桌面 Terminal 輸入：
+  ecm-camera --desktop
+
+ECM 專用視窗沿用現有字型，字號為 12pt，不更改其他 Terminal 設定。
+若無法使用 LXTerminal，會改用現有 Terminal 並提示未套用 12pt。
+已開啟的 Terminal 或 SSH 工作階段也可輸入 ecm-camera 操作選單。
+
+2. 語言與選單
+------------------------------
+新使用者預設英文；之前明確儲存的語言偏好會保留。
+主選單輸入 9，再輸入 1 切換繁體中文，或輸入 2 切換 English。
+看到「Language preference saved.／語言設定已儲存。」後，下次會沿用。
+
+每次輸入一個數字並按 Enter。「→」表示依序操作，不是一起輸入。
+
+  1  Install or switch camera（相機安裝與切換）
+     1  One-click camera installation / update（一鍵安裝／更新相機）
+     2  Switch installed camera（切換已安裝相機）
+
+  2  Preview / capture（預覽／拍照）
+     1  Continuous preview (Ctrl+C to stop)（持續預覽）
+     2  Preview for 5 seconds, then capture（預覽 5 秒後拍照）
+
+  3  Checks and maintenance（檢查與維護）
+     1  Check environment（檢查環境）
+     2  Verify after reboot（驗證開機結果）
+     3  Update camera software stack (libcamera)（更新影像軟體配套）
+     4  Export diagnostics（匯出診斷資料）
+
+  9  Change language（切換語言）
+  0  Exit／Back（主選單為離開，子選單為返回）
+
+3. 第一次安裝相機
+------------------------------
+① 確認接上的相機型號；若需換接模組，請先正常關機並斷電。
+② 開啟工具，選 1 → 1。
+③ 選擇目標：1 = ECM100 / GC2093。
+④ 等待環境檢查，閱讀本次處理計畫。一般 WARN 為提醒；若出現
+   BLOCK，該操作會停止，請保留訊息並匯出診斷。
+⑤ 看到「1 Start   0 Back」後，輸入 1 開始；依提示輸入密碼。
+   工具會備份並部署需要的配套，完成後顯示結果與備份編號。
+⑥ 如果提示重開機，按 Enter 返回選單，選 0 離開，再執行：
+     sudo reboot
+   工具不會自動重開機。若需換接相機，改為正常關機、斷電後再換接。
+⑦ 重開後再次開啟工具，選 3 → 2（Verify after reboot）。
+   確認驗證結果，再按 Enter 回主選單。驗證通過仍需實際確認影像。
+
+已安裝配套、只需切換相機時可使用 1 → 2，再依提示完成換接與重開。
+
+4. 看畫面與拍照
+------------------------------
+持續預覽：主選單選 2 → 1。
+  在 Pi 桌面確認畫面會持續更新、顏色與亮度正常。
+  要結束時，切回此 Terminal 按 Ctrl+C，再按 Enter 回選單。
+
+拍照：主選單選 2 → 2。
+  約預覽 5 秒後儲存一張照片；完成時會列出完整檔名。
+  預設位置：~/Pictures/ECM
+  「~」代表目前使用者的家目錄，可用檔案管理員開啟 Pictures/ECM。
+
+請先關閉其他使用相機的程式。SSH 沒有桌面顯示時可拍照，無法使用
+此桌面預覽；照片仍儲存在 Pi。程式成功結束不等於畫質已人工確認。
+
+5. 遇到問題時
+------------------------------
+可先選 3 → 1 重新檢查；完整檢查可能要求密碼，不會修改相機設定。
+接著選 3 → 4 匯出診斷，完成後會顯示 Diagnostics ZIP 的完整路徑。
+預設位置：~/ECM-Reports
+
+請將該 ZIP 提供給支援人員，並附上相機型號、操作步驟與錯誤描述。
+若收集結果為 partial，代表部分資料無法取得，ZIP 仍可提供分析。
+診斷不會自動上傳，也不會自動附上照片；需要時可自行另附測試照片。
+備份會保留；不要自行刪除或覆寫，必要時請由支援人員協助還原。

@@ -1,0 +1,127 @@
+Transcend | ECM For Raspberry Pi
+工具版本：v0.1.1
+
+1. 安裝／更新工具
+----------------
+將 .deb 放到 Pi 桌面，開啟 Terminal：
+
+  cd ~/Desktop
+  sudo apt install ./transcend-ecm-terminal_0.1.1~rc3-1_arm64.deb
+  ecm-camera
+
+安裝後也可從應用程式選單開啟「ECM For Raspberry Pi」，它會開啟 Terminal。
+.deb 更新工具及內附成品。需要部署相機時，在工具內選擇對應功能。
+本次工具更新沒有安裝後自動執行的相機部署、切換或重新開機動作。
+
+2. 啟動畫面
+-----------
+上方列出工具版本、裝置、Kernel、libcamera 版本、目前已綁定相機、
+下次開機相機設定與檢查摘要。啟动摘要不啟動相機、不要求管理員密碼。
+目前已綁定只代表 Driver 綁定；實際畫面須由預覽／拍照確認。
+目前與下次開機目標不同時，會顯示待重開機；驗證不會誤報新設定已通過。
+
+主選單：
+  1  相機安裝與切換
+  2  預覽與拍照
+  3  檢查與維護
+  9  語言設定
+  0  離開
+
+3. 相機安裝與切換
+----------------
+  1  一鍵安裝／更新相機
+  2  切換已安裝相機
+  0  返回主選單
+
+兩者皆由使用者選擇：
+  1  ECM100 / GC2093
+  0  返回
+
+安裝／更新會檢查、列出計畫、備份並部署需要的成品。
+包含 .ko.xz、.dtbo；必要時更新配對的 libcamera／IPA／調校檔，
+以及 module 選取和開機設定。GC2093 僅包含已驗證的 660 MHz 配套。
+切換確認目標配套已完整，再修改下次開機設定；缺件時先要求安裝。
+需要重開時依畫面提示執行。若要換實體相機，先正常關機斷電。
+
+4. 預覽與拍照
+-------------
+  1  持續預覽（Ctrl+C 結束）
+  2  預覽 5 秒後拍照
+  0  返回主選單
+
+以目前已啟用的相機為準；無法自動確認時要求選擇。
+預覽相當於 libcamera-hello -t 0。在 Terminal 按 Ctrl+C 即可結束並返回。
+拍照在 Pi 桌面顯示 5 秒預覽後存檔，預設 ~/Pictures/ECM，完成後顯示完整路徑。
+SSH 沒有桌面顯示時可無視窗拍照，會先說明；預覽請從 Pi 桌面開啟。
+照片留在本機，不自動加入診斷 ZIP。
+
+5. 檢查與維護
+-------------
+  1  檢查環境
+  2  驗證開機結果
+  3  更新影像軟體配套（libcamera）
+  4  匯出診斷資料
+  0  返回主選單
+
+環境檢查列出系統、配套及差異；開機驗證檢查載入身分、綁定、DTBO、
+磁碟成品和實際 libcamera 解析。兩者均不部署或切換相機。
+一般帳號讀不到受保護管理紀錄時，提示並透過 sudo 取得完整檢查權限。
+sudo 視有效期限要求目前使用者密碼；輸入不顯示字元。密碼不寫入紀錄。
+僅該次檢查取得權限，完成後返回一般使用者選單。
+配套相符時，libcamera 更新仍檢查實際解析，通過才顯示「無需更新」。
+檢查結果會停留至按 Enter 返回，方便閱讀與拍照。
+
+診斷預設輸出 ~/ECM-Reports，包含目前使用者近期的操作紀錄（最多 20 筆）。
+部分紀錄需管理員權限；完整匯出可用：
+  sudo ecm-camera diagnose --output /home/<使用者>/ECM-Reports
+輸出至原使用者家目錄時，ZIP／SHA 由驗證過的原使用者身分建立，方便複製。
+不納入照片、私鑰、完整環境變數、備份內容或工程原始碼。
+
+6. 語言與字體
+-------------
+語言選單：
+  1  繁體中文
+  2  English
+  0  返回
+首次啟動預設英文；已有的繁體中文或英文選擇均保留。
+選擇儲存在 ~/.config/transcend-ecm/preferences.json；下次啟動自動沿用。
+介面可完整中文或英文；產品名稱、版本及技術參數保留原文。
+ECM 桌面入口會開啟專用 LXTerminal 視窗，沿用原字型名稱，字號設為 12 pt。
+原本一般 Terminal 的字型與大小保留；未加入或下載 Noto 字型。
+從已有 Terminal／SSH 直接執行 ecm-camera 時，沿用該 Terminal 字型。
+在 Pi 桌面想開啟專用 12 pt 視窗，也可執行：
+  ecm-camera --desktop
+若沒有 LXTerminal，工具會使用可用的預設 Terminal，並提示無法套用專用 12 pt。
+SSH 的顯示字型由 Windows Terminal／VS Code 設定。
+專用設定：~/.config/transcend-ecm/terminal-profile/lxterminal/lxterminal.conf
+原 Terminal 設定可從 XDG_CONFIG_HOME 讀取，ECM 專用設定固定保留於上述使用者目錄。
+
+7. 命令與位置
+-------------
+任何資料夾都可呼叫：
+  ecm-camera
+  ecm-camera check
+  ecm-camera verify
+  ecm-camera check --sensor gc2093 --details
+  ecm-camera test --kind preview
+  ecm-camera test --kind capture
+  ecm-camera --lang en
+
+檢查／驗證／影像預設自動辨識相機；安裝與切換明確選擇目標。
+非互動或 JSON 模式不自動要求密碼；完整報告可明確用 sudo ecm-camera check --json。
+還原暫不顯示於選單，保留：
+  ecm-camera restore --backup <備份編號>
+
+工具：/usr/lib/transcend-ecm-terminal
+命令：/usr/bin/ecm-camera
+相機備份：/var/backups/ecm-terminal
+使用者紀錄：~/.local/state/transcend-ecm/logs
+系統收據／紀錄：/var/lib/transcend-ecm
+
+8. 建包狀態
+-----------
+畫面顯示工具版本 v0.1.1。候選檔名與內部發布驗證紀錄獨立保留。
+本工具的部署與切換已有使用者測試回報；還原及正式交付檢核仍依發布紀錄。
+Sensor C/C++、DTS 及 libcamera 工程原始碼未納入成品包。
+Python／Shell 安裝流程可閱讀；二進位與 DTBO 並非加密或不可逆向。
+新包名稱 transcend-ecm-terminal，與舊 camera-installer 分開。

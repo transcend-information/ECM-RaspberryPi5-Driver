@@ -1,0 +1,162 @@
+{
+  "schema_version": 1,
+  "release_id": "ecm-terminal-0.1.1-rc3",
+  "release_status": "engineering_candidate",
+  "partner_release_ready": false,
+  "baseline": {
+    "model_prefix": "Raspberry Pi 5",
+    "architecture": "aarch64",
+    "kernel": "6.12.25+rpt-rpi-2712",
+    "os_id": "debian",
+    "os_version": "12",
+    "glibc": "2.36",
+    "app_version": "1.7.0"
+  },
+  "profiles": {
+    "gc2093": {
+      "product": "ECM100",
+      "sensor": "gc2093",
+      "available": true,
+      "hardware_validated": true,
+      "terminal_validated": false,
+      "kernel": "6.12.25+rpt-rpi-2712",
+      "architecture": "aarch64",
+      "overlay_name": "gc2093_transcend",
+      "module_name": "gc2093",
+      "module_version": "ecm100-660-baseline.1+gc2093-660",
+      "module_srcversion": "1819B20F59E33525DB6F7DF",
+      "link_frequency_hz": 660000000,
+      "lanes": 2,
+      "port": "CSI1",
+      "mode": "1928 x 1088 / RAW10",
+      "chip_id": "0x2093",
+      "files": [
+        {
+          "target": "/lib/modules/6.12.25+rpt-rpi-2712/updates/transcend/gc2093.ko.xz",
+          "sha256": "b9756166e2f010d289076b16a145692a59785be38921df1ce8b1a4f68f67f097",
+          "mode": 420,
+          "source": "payload/6.12.25+rpt-rpi-2712/gc2093/gc2093.ko.xz"
+        },
+        {
+          "target": "/boot/firmware/overlays/gc2093_transcend.dtbo",
+          "sha256": "33522350d564c2d3ff003817d737adf7b76e4a5c9861f127f78448383ba0edd2",
+          "mode": 420,
+          "source": "payload/6.12.25+rpt-rpi-2712/gc2093/gc2093_transcend.dtbo"
+        }
+      ]
+    },
+    "imx675": {
+      "product": "ECM300",
+      "sensor": "imx675",
+      "available": true,
+      "hardware_validated": true,
+      "terminal_validated": false,
+      "kernel": "6.12.25+rpt-rpi-2712",
+      "architecture": "aarch64",
+      "overlay_name": "imx675_transcend",
+      "module_name": "imx675",
+      "port": "CSI1",
+      "mode": "2608 x 1964 / RAW10 (active 2592 x 1944)",
+      "files": [
+        {
+          "source": "payload/6.12.25+rpt-rpi-2712/imx675/imx675.ko.xz",
+          "target": "/lib/modules/6.12.25+rpt-rpi-2712/updates/transcend/imx675.ko.xz",
+          "sha256": "b15d2d56827e0d4f60e4abff2928de54cc943013f0b84f18940caee0bf86d006",
+          "mode": 420
+        },
+        {
+          "source": "payload/6.12.25+rpt-rpi-2712/imx675/imx675_transcend.dtbo",
+          "target": "/boot/firmware/overlays/imx675_transcend.dtbo",
+          "sha256": "54c2ed0e51535682e8b9d3035b1875d61fc1fba89725d543f8acc1c1c9220b32",
+          "mode": 420
+        }
+      ],
+      "hardware_validation_evidence": "User confirmed successful capture on original Pi stack on 2026-10-01; source artifacts matched Pi on 2026-10-02.",
+      "module_version": null,
+      "module_srcversion": "F2AF92DA40C78943503F342",
+      "version_policy": "srcversion_and_payload",
+      "link_frequency_hz": 594000000,
+      "lanes": 4
+    }
+  },
+  "runtime": {
+    "available": true,
+    "stack_id": "gc2093-imx675-bfd68f78-nodebug-rc1",
+    "supported_profiles": [
+      "gc2093",
+      "imx675"
+    ],
+    "libcamera_commit": "bfd68f786964636b09f8122e6c09c230367390e7",
+    "app_soname": "libcamera.so.0.5",
+    "files": [
+      {
+        "target": "/usr/local/lib/aarch64-linux-gnu/libcamera-base.so.0.5.2",
+        "sha256": "037479fcb1d1993fa0899e3bd15eab10e0258b0876f4191ec381cc633f3a75ec",
+        "mode": 493,
+        "source": "runtime/reference/usr/local/lib/aarch64-linux-gnu/libcamera-base.so.0.5.2"
+      },
+      {
+        "target": "/usr/local/lib/aarch64-linux-gnu/libcamera.so.0.5.2",
+        "sha256": "da2e42c8ee79491815162bc072a1110e185c5f9b0453ea2b6a0926f3d77910b9",
+        "mode": 493,
+        "source": "runtime/reference/usr/local/lib/aarch64-linux-gnu/libcamera.so.0.5.2"
+      },
+      {
+        "target": "/usr/local/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so",
+        "sha256": "6f96de87a951d7965f1052bcd5b5cbcc3ab26dfb3e831d61f5dce24b3856ec36",
+        "mode": 493,
+        "source": "runtime/reference/usr/local/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so"
+      },
+      {
+        "target": "/usr/local/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so.sign",
+        "sha256": "c53dd4d9d6a65b762016412e493e6c6fa42f859129f2e86dc1fe98da29e2043f",
+        "mode": 420,
+        "source": "runtime/reference/usr/local/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so.sign"
+      },
+      {
+        "target": "/usr/local/libexec/libcamera/raspberrypi_ipa_proxy",
+        "sha256": "1d65533a3dfc3ec612c44d726176a18b3e96efa2a8989ebe4d3cd6c254753636",
+        "mode": 493,
+        "source": "runtime/reference/usr/local/libexec/libcamera/raspberrypi_ipa_proxy"
+      },
+      {
+        "target": "/usr/local/share/libcamera/ipa/rpi/pisp/gc2093.json",
+        "sha256": "5594b40711b00cfebd639c16dd596672941c6b4393b2809d4737fff6ad52f51e",
+        "mode": 420,
+        "source": "runtime/reference/usr/local/share/libcamera/ipa/rpi/pisp/gc2093.json"
+      },
+      {
+        "target": "/usr/local/lib/aarch64-linux-gnu/libcamera-base.so",
+        "sha256": "037479fcb1d1993fa0899e3bd15eab10e0258b0876f4191ec381cc633f3a75ec",
+        "source_symlink": "libcamera-base.so.0.5"
+      },
+      {
+        "target": "/usr/local/lib/aarch64-linux-gnu/libcamera-base.so.0.5",
+        "sha256": "037479fcb1d1993fa0899e3bd15eab10e0258b0876f4191ec381cc633f3a75ec",
+        "source_symlink": "libcamera-base.so.0.5.2"
+      },
+      {
+        "target": "/usr/local/lib/aarch64-linux-gnu/libcamera.so",
+        "sha256": "da2e42c8ee79491815162bc072a1110e185c5f9b0453ea2b6a0926f3d77910b9",
+        "source_symlink": "libcamera.so.0.5"
+      },
+      {
+        "target": "/usr/local/lib/aarch64-linux-gnu/libcamera.so.0.5",
+        "sha256": "da2e42c8ee79491815162bc072a1110e185c5f9b0453ea2b6a0926f3d77910b9",
+        "source_symlink": "libcamera.so.0.5.2"
+      },
+      {
+        "source": "runtime/reference/usr/local/share/libcamera/ipa/rpi/pisp/imx675.json",
+        "target": "/usr/local/share/libcamera/ipa/rpi/pisp/imx675.json",
+        "sha256": "28e90c640412b2bc2cc96d0c13c063d2569444ed49bb60fc5357faba39817798",
+        "mode": 420
+      }
+    ]
+  },
+  "release_gates": {
+    "terminal_hardware_deployment": false,
+    "restore_on_hardware": false,
+    "partner_binary_metadata_review": true,
+    "licenses_and_source_offer_review": false
+  }
+}

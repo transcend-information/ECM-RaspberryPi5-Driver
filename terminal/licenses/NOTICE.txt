@@ -1,0 +1,20 @@
+Transcend ECM For Raspberry Pi - engineering candidate notices
+
+Bundled GC2093 and IMX675 kernel modules:
+  GC2093 reference version ecm100-660-baseline.1+gc2093-660.
+  Original Pi IMX675 module: srcversion F2AF92DA40C78943503F342.
+  License declarations and corresponding-source delivery require release review.
+  A binary-only transport format does not remove upstream licensing obligations.
+
+Bundled libcamera and Raspberry Pi IPA:
+  libcamera commit bfd68f786964636b09f8122e6c09c230367390e7.
+  License texts copied from that reference source's LICENSES directory.
+  The directory includes licenses for different upstream components/tools/data;
+  their inclusion does not assert that each license applies to every binary.
+  Review the matching source file headers and packaging before partner release.
+  The signed IPA and signature were preserved without modification.
+  Debug sections were removed from a copy of libcamera.so.0.5.2.
+
+The installer does not bundle the operating system or rpicam applications.
+No completed source offer or partner licensing approval is represented by this
+engineering candidate. The corresponding release gate remains false.

@@ -1,0 +1,14 @@
+{
+  "folders": [
+    {
+      "name": "ECM install-package (Git)",
+      "path": "."
+    }
+  ],
+  "settings": {
+    "files.exclude": {
+      "**/__pycache__": true
+    },
+    "git.enableSmartCommit": false
+  }
+}

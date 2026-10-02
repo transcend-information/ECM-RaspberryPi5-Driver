@@ -1,61 +1,79 @@
 # Changelog
 
-## [1.0.2] – 2025-11-17
+This changelog records the legacy `camera-installer` releases. For the Terminal installer, see [terminal/UPDATE_v0.1.1-rc3.md](terminal/UPDATE_v0.1.1-rc3.md).
+
+## [1.0.2] - 2025-11-17
+
 ### Added
-- `build_libcamera.sh`：加入 `LIBCAMERA_REPO`、`LIBCAMERA_TAG` 參數，支援明確指定 libcamera 來源與版本。
-- `build_libcamera.sh`：新增 `git describe --tags --always` 日誌輸出，安裝 Log 中會記錄實際 build 的 libcamera 版本，方便後續問題追蹤與版本比對。
+
+- `build_libcamera.sh`: Added `LIBCAMERA_REPO` and `LIBCAMERA_TAG` parameters to explicitly select the libcamera source and version.
+- `build_libcamera.sh`: Added `git describe --tags --always` to the installation log to record the libcamera version actually built, making troubleshooting and version comparisons easier.
 
 ### Changed
-- `build_libcamera.sh`：由追隨 `origin/main` 改為固定 checkout 至 `LIBCAMERA_TAG`（預設為 `v0.5.2+rpt20250903`），確保安裝結果在不同時間點具有一致性與可重現性。
-- `libcamera_patch.sh`：改為使用與 `build_libcamera.sh` 相同的 `LIBCAMERA_REPO`、`LIBCAMERA_TAG` 設定，避免不同腳本產生 libcamera 版本不一致的情況。
-- 文件：更新 `VERSION` 為 `1.0.2`，並在 `README.md`／安裝說明中標註目前預設依賴的 libcamera 版本為 `v0.5.2+rpt20250903`。
+
+- `build_libcamera.sh`: Replaced tracking of `origin/main` with a fixed checkout of `LIBCAMERA_TAG` (default: `v0.5.2+rpt20250903`) to keep installations consistent and reproducible over time.
+- `libcamera_patch.sh`: Uses the same `LIBCAMERA_REPO` and `LIBCAMERA_TAG` settings as `build_libcamera.sh` to avoid version differences between scripts.
+- Documentation: Updated `VERSION` to `1.0.2` and documented `v0.5.2+rpt20250903` as the default libcamera dependency in the README and installation instructions.
 
 ### Fixed
-- 修正先前因直接追隨 upstream `main` 分支，覆蓋安裝時 libcamera 版本會隨時間飄移的問題；現在重新執行安裝腳本不會意外升級 libcamera，降低環境差異帶來的風險。
 
-## [1.0.1] – 2025-08-14
+- Fixed libcamera version drift during reinstallation when following the upstream `main` branch. Running the installer again now retains the selected version instead of unexpectedly upgrading libcamera.
+
+## [1.0.1] - 2025-08-14
+
 ### Added
-- `install_driver.sh`：對 **GC2093** 新增 **雙基底安裝**（`/lib/modules` 與 `/usr/lib/modules` 若為不同實體路徑則皆安裝），確保多種發行版或佈局下都能載入驅動。
-- `check_installation.sh`：同時檢查 `/lib` 與 `/usr/lib` 兩個基底是否存在 `gc2093.ko(.xz)`，並在日誌中清楚列出各路徑檢查結果。
+
+- `install_driver.sh`: Added installation to both module directory bases for **GC2093**. If `/lib/modules` and `/usr/lib/modules` resolve to different locations, the module is installed in both to support different distribution layouts.
+- `check_installation.sh`: Checks both `/lib` and `/usr/lib` for `gc2093.ko(.xz)` and logs the result for each path.
 
 ### Changed
-- `install_driver.sh`：`depmod` 明確以 `uname -r` 指定版本，避免在不同環境造成索引不一致。
-- `switch_sensor.sh`：優化 `config.txt` 切換流程，保留既有註解並維持時間戳備份命名規則；在既有 `dtoverlay=` 行存在時優先就地啟用，否則自動追加一行。
-- 檔案：更新 `README.md` 的安裝檔案名稱與專案結構範例至 `1.0.1`，新增「雙基底安裝」與「overlay 切換行為」說明。
+
+- `install_driver.sh`: Explicitly passes the kernel version from `uname -r` to `depmod` to avoid inconsistent module indexes across environments.
+- `switch_sensor.sh`: Improved `config.txt` switching while preserving existing comments and timestamped backups. An existing `dtoverlay=` line is enabled in place when available; otherwise, a new line is appended.
+- Documentation: Updated installer filenames and project layout examples to `1.0.1`, with explanations of the two module directory bases and Overlay switching behavior.
 
 ### Fixed
-- 修正手動Copy路徑易誤寫風險：所有腳本安裝目標統一為 `.../kernel/drivers/media/i2c/`。
-- `install_driver.sh`：IPA JSON 檢查邏輯改為「任一搜尋基底存在即視為找到」，降低不必要的重構機率。
 
-## [1.0.0] – 2025-06-19
+- Standardized all script installation targets to `.../kernel/drivers/media/i2c/` to reduce errors caused by manually copying to the wrong path.
+- `install_driver.sh`: The IPA JSON check now succeeds when the file is found in any search base, reducing unnecessary rebuilds.
+
+## [1.0.0] - 2025-06-19
+
 ### Added
-- 🎉 Initial release
-- One-click installer for GC2093 and IMX675
-- `make wizard`, `make port-*`, `make rollback`, `make uninstall`
-- Desktop integration with `.desktop` icon and system menu
-- Fully self-contained `.deb` packaging
+
+- Initial release.
+- One-click installer for GC2093 and IMX675.
+- `make wizard`, `make port-*`, `make rollback`, `make uninstall`.
+- Desktop integration with a `.desktop` icon and system menu.
+- Fully self-contained `.deb` packaging.
 
 ### Changed
-- Unified script logs under `Log/`
-- Refactored `scripts/` with dry-run and mutex lock
+
+- Unified script logs under `Log/`.
+- Refactored `scripts/` with dry-run support and a mutex lock.
 
 ### Fixed
-- Proper overlay cleanup on uninstall
-- Version check in `env_check.sh`
+
+- Proper Overlay cleanup on uninstall.
+- Version checking in `env_check.sh`.
 
 ## [Unreleased]
+
 ### Added
-- 抽取 `scripts/common.sh`，提供共用日誌、錯誤捕捉、Dry-run、動態路徑偵測、權限檢查
-- 新增 CLI Dry-run 支援 (`-n|--dry-run`)
-- 合併 `install_gc2093.sh` + `install_imx675.sh` 為 `install_driver.sh` 通用安裝腳本
-- 重寫 `install_all.sh`：集中安裝依賴、libcamera build、驅動安裝、提示流程
-- 重構 `one_click.sh`：簡化參數解析、使用 `install_driver.sh`
-- 重構 `wizard.sh`：整合所有腳本流程、提升 GUI 使用體驗
-- 重構 `switch_sensor.sh`：timestamped 備份、參數驗證、Dry-run 支援
-- 新增日誌輪替：自動清理 7 天前舊日志
+
+- Extracted `scripts/common.sh` to provide shared logging, error handling, dry-run support, dynamic path detection, and permission checks.
+- Added CLI dry-run support (`-n|--dry-run`).
+- Combined `install_gc2093.sh` and `install_imx675.sh` into the common `install_driver.sh` installer.
+- Rewrote `install_all.sh` to coordinate dependencies, the libcamera build, driver installation, and prompts.
+- Refactored `one_click.sh` to simplify argument parsing and use `install_driver.sh`.
+- Refactored `wizard.sh` to integrate the script workflows and improve the GUI experience.
+- Refactored `switch_sensor.sh` with timestamped backups, argument validation, and dry-run support.
+- Added log rotation to automatically remove logs older than seven days.
 
 ### Changed
-- 更新 `README.md` 中的特色功能、專案結構、使用說明
+
+- Updated README features, project layout, and usage instructions.
 
 ### Removed
-- 刪除重複的 `install_gc2093.sh` 和 `install_imx675.sh`（已由 `install_driver.sh` 替代）
+
+- Removed the duplicate `install_gc2093.sh` and `install_imx675.sh` scripts, which were replaced by `install_driver.sh`.
