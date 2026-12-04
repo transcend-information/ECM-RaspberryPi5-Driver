@@ -15,10 +15,13 @@ import uuid
 import zipfile
 
 from . import common
+from .catalog import select_target
 
 
 _DEFAULT_RUNNER = common.run
 MAX_OPERATIONS = 20
+MAX_FAILURES = 20
+MAX_FAILURE_BYTES = 20 * 1024 * 1024
 MAX_OPERATION_BYTES = 20 * 1024 * 1024
 MAX_REPORT_BYTES = 25 * 1024 * 1024
 MAX_MEMBER_BYTES = 1024 * 1024
@@ -32,9 +35,9 @@ CAMERA_LOG = re.compile(
 SECRET_KEY = re.compile(
     r"password|passwd|secret|private.?key|credential|access.?token|auth.?token|"
     r"(^|_)(env|environment_variables|source_code|raw_log|image|photo|serial|hostname|username|user|mac|ip)(_|$)", re.I)
-SAFE_OPERATION_KEYS = (
+SAFE_OPERATION_KEYS = ("preflight", "edition", "trigger", "previous_report",
     "schema_version", "timestamp", "operation_id", "action", "release_id", "sensor", "result", "status",
-    "backup_id", "needs_reboot", "findings", "actual", "module", "boot", "file_states", "management",
+    "selection", "runtime_validation", "backup_id", "needs_reboot", "findings", "actual", "module", "boot", "file_states", "management",
     "comparison", "comparisons", "checks", "changes", "verification", "test_result", "collection_status",
     "collection_failures", "summary", "busy", "runtime_stack_id", "error", "rollback", "rollback_error",
 )
@@ -53,7 +56,7 @@ FILE_KEYS = ("component", "target", "exists", "match", "actual_sha256", "expecte
              "actual_link", "expected_link", "mode", "version", "build_id", "status", "reason")
 RECEIPT_KEYS = ("schema_version", "operation_id", "timestamp", "action", "sensor", "release_id", "status",
                 "result", "backup_id", "kernel", "architecture", "stack_id", "manifest_sha256",
-                "needs_reboot", "previous_sensor", "next_sensor", "verification", "findings", "runtime_stack_id",
+                "selection", "runtime_validation", "needs_reboot", "previous_sensor", "next_sensor", "verification", "findings", "runtime_stack_id",
                 "error", "rollback", "rollback_error", "loaded_verification", "install_boot_id")
 PROFILE_KEYS = ("product", "sensor", "available", "hardware_validated", "terminal_validated", "kernel",
                 "architecture", "overlay_name", "module_name", "module_version", "module_srcversion",
@@ -198,7 +201,7 @@ def _safe_snapshot(snapshot, redactor):
     if isinstance(result.get("test_result"), dict):
         test = result["test_result"]
         result["test_result"] = _select(test, ("status", "returncode", "timed_out", "missing", "type", "kind", "mode",
-                                             "duration", "capture_file", "path", "sha256", "width", "height",
+                                             "duration", "first_frame_seen", "capture_file", "path", "sha256", "width", "height",
                                              "format", "exposure_us", "gain", "metadata", "result", "capture_file_valid",
                                              "human_confirmation", "application_stdout", "application_stderr"))
         for field in ("stdout", "stderr"):
@@ -293,27 +296,52 @@ def _operation_dirs(base):
                   key=lambda p: (p.stat().st_mtime_ns, p.name))
 
 
+def _failed_snapshot(data):
+    if not isinstance(data, dict):
+        return False
+    status = str(data.get("result") or data.get("status") or "").lower()
+    if status in ("cancelled", "canceled"):
+        return False
+    check = data.get("verification")
+    return (status in ("failed", "error", "failure", "interrupted") or bool(data.get("error"))
+            or isinstance(check, dict) and check.get("passed") is False)
+
+
 def _prune_operations(base, newest):
     allowed = {"operation.json", "summary_zh-TW.txt", "summary_en.txt"}
-    candidates = []
+    groups = {True: [], False: []}
     for directory in _operation_dirs(base):
         try:
             children = list(directory.iterdir())
             if any(p.name not in allowed or p.is_symlink() or not p.is_file() for p in children):
                 continue
-            candidates.append((directory, sum(p.stat().st_size for p in children)))
+            if {p.name for p in children} != allowed:
+                continue  # A concurrent writer may still be completing this record.
+            try:
+                data = json.loads(_read(directory / "operation.json", base, MAX_MEMBER_BYTES))
+            except (ValueError, RecursionError):
+                data = None
+            groups[bool(_failed_snapshot(data))].append((directory, sum(p.stat().st_size for p in children)))
         except OSError:
             continue
+    _rotate(groups[False], MAX_OPERATIONS, MAX_OPERATION_BYTES, newest, base, allowed)
+    _rotate(groups[True], MAX_FAILURES, MAX_FAILURE_BYTES, newest, base, allowed)
+
+
+def _rotate(candidates, limit, budget, newest, base, allowed):
     total = sum(size for _, size in candidates)
     count = len(candidates)
     for directory, size in candidates:
-        if count <= MAX_OPERATIONS and total <= MAX_OPERATION_BYTES:
+        if count <= limit and total <= budget:
             break
         if directory == newest or not _inside(directory, base):
             continue
         for name in allowed:
             (directory / name).unlink(missing_ok=True)
-        directory.rmdir()
+        try:
+            directory.rmdir()
+        except FileNotFoundError:
+            pass
         count -= 1
         total -= size
 
@@ -410,7 +438,7 @@ def _collect_records(collection, root):
             if label == "receipts":
                 paths = sorted(directory.glob("*.json"), key=lambda p: p.name)[-MAX_OPERATIONS:] if directory.exists() else []
             else:
-                paths = [p / "operation.json" for p in _operation_dirs(directory)][-MAX_OPERATIONS:] if directory.exists() else []
+                paths = [p / "operation.json" for p in _operation_dirs(directory)][-(MAX_OPERATIONS + MAX_FAILURES):] if directory.exists() else []
             for path in paths:
                 try:
                     value = json.loads(_read(path, root))
@@ -531,7 +559,7 @@ def _collect_account_records(collection, root, account):
                     break
                 if OPERATION_PATTERN.fullmatch(entry.name) and entry.is_dir(follow_symlinks=False):
                     candidates.append((entry.stat(follow_symlinks=False).st_mtime_ns, Path(entry.path) / "operation.json"))
-        for _, path in sorted(candidates)[-MAX_OPERATIONS:]:
+        for _, path in sorted(candidates)[-(MAX_OPERATIONS + MAX_FAILURES):]:
             if time.monotonic() - collection.started >= COLLECTION_SECONDS:
                 collection.note("account-operations", "skipped_time_limit")
                 break
@@ -543,6 +571,14 @@ def _collect_account_records(collection, root, account):
                 collection.note("account-operations/" + path.parent.name, "collected")
             except (OSError, ValueError) as error:
                 collection.note("account-operations/" + path.parent.name, "failed", error=str(error))
+        count = {True:0, False:0}
+        bounded = []
+        for record in reversed(records):
+            failed = bool(_failed_snapshot(record))
+            if count[failed] < (MAX_FAILURES if failed else MAX_OPERATIONS):
+                bounded.append(record)
+                count[failed] += 1
+        records = bounded[::-1]
         collection.add("logs/account-operations.json", {"provenance": "calling-account operation logs; not proof of installation origin",
                         "records": records}, True)
     except (OSError, ValueError) as error:
@@ -659,6 +695,7 @@ def _write_as_calling_account(account, output_dir, name, members):
 
 
 def export_diagnostics(manifest, snapshot, output_dir: Path, root=Path("/"), runner=_DEFAULT_RUNNER) -> Path:
+    manifest = select_target(manifest, snapshot.get("actual", {}).get("kernel"))
     """Create a local ZIP using passive allowlisted evidence; individual failures are reported."""
     root, output_dir = Path(root), Path(output_dir)
     redactor = _Redactor(root=root, seed=snapshot)
@@ -692,8 +729,9 @@ def export_diagnostics(manifest, snapshot, output_dir: Path, root=Path("/"), run
         app_log = "\n".join(str(test_result.get(field, "")) for field in ("application_stdout", "application_stderr"))
         if app_log.strip():
             collection.add("logs/camera-test.txt", app_log)
+    collection.add("target-selection.json", manifest.get("selection", {}), True)
     collection.add("runtime-baseline.json", _select(manifest.get("runtime", {}),
-                    ("available", "stack_id", "supported_profiles", "libcamera_commit", "app_soname")), True)
+                    ("available", "stack_id", "supported_profiles", "libcamera_commit", "libcamera_version", "app_soname", "layout", "native_dependency_baseline")), True)
     prior_probes = safe.get("collection_status", {})
     if isinstance(prior_probes, dict):
         for name, result in prior_probes.items():

@@ -3,6 +3,7 @@ import json
 from pathlib import Path, PurePosixPath
 import re
 from .common import sha256
+from .catalog import runtime_paths, digest
 
 
 def _relative(bundle, value):
@@ -53,12 +54,7 @@ def _entry(bundle, entry, targets, verify):
     return target
 
 
-def load_manifest(bundle, verify=True):
-    bundle = Path(bundle)
-    manifest_path = bundle / "manifest.json"
-    if manifest_path.is_symlink() or manifest_path.stat().st_size > 1024 * 1024:
-        raise ValueError("Unsafe manifest")
-    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+def _validate_target(bundle, data, verify):
     if data.get("schema_version") != 1 or not isinstance(data.get("profiles"), dict):
         raise ValueError("Unsupported manifest schema")
     if set(data["profiles"]) != {"gc2093", "imx675"}:
@@ -99,15 +95,22 @@ def load_manifest(bundle, verify=True):
     runtime = data.get("runtime", {})
     files = runtime.get("files", [])
     targets = {str(_target(e.get("target"))) for e in files}
-    allowed = {
-        "/usr/local/lib/aarch64-linux-gnu/" + name
-        for name in ("libcamera.so", "libcamera.so.0.5", "libcamera.so.0.5.2",
-                     "libcamera-base.so", "libcamera-base.so.0.5", "libcamera-base.so.0.5.2")}
-    allowed.update({"/usr/local/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so",
-                    "/usr/local/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so.sign",
-                    "/usr/local/libexec/libcamera/raspberrypi_ipa_proxy",
-                    "/usr/local/share/libcamera/ipa/rpi/pisp/gc2093.json",
-                    "/usr/local/share/libcamera/ipa/rpi/pisp/imx675.json"})
+    paths = runtime_paths(runtime)
+    allowed = {paths['libdir'] + '/' + name + suffix
+               for name in ('libcamera.so', 'libcamera-base.so')
+               for suffix in ('', '.' + paths['abi'], '.' + paths['version'])}
+    allowed.update({paths['ipa_dir'] + '/ipa_rpi_pisp.so',
+                    paths['ipa_dir'] + '/ipa_rpi_pisp.so.sign',
+                    paths['proxy_dir'] + '/raspberrypi_ipa_proxy',
+                    paths['tuning_dir'] + '/gc2093.json',
+                    paths['tuning_dir'] + '/imx675.json'})
+    if paths['ldconf']:
+        allowed.add(paths['ldconf'])
+        config = [entry for entry in files if entry['target'] == paths['ldconf']]
+        expected = (paths['libdir'] + '\n').encode()
+        import hashlib
+        if len(config) != 1 or 'source' not in config[0] or config[0]['sha256'] != hashlib.sha256(expected).hexdigest():
+            raise ValueError('Isolated runtime needs its exact loader configuration')
     if not targets.issubset(allowed):
         raise ValueError("Runtime target outside this release scope")
     if runtime.get("available") and (not files or not runtime.get("supported_profiles")):
@@ -117,7 +120,7 @@ def load_manifest(bundle, verify=True):
         raise ValueError("Unknown or duplicate runtime profile")
     if runtime.get("available"):
         required = allowed - {
-            "/usr/local/share/libcamera/ipa/rpi/pisp/" + name + ".json"
+            paths['tuning_dir'] + '/' + name + '.json'
             for name in data["profiles"] if name not in profiles}
         if targets != required:
             raise ValueError("Incomplete runtime stack")
@@ -140,6 +143,64 @@ def load_manifest(bundle, verify=True):
         if "source_symlink" in entry and current["sha256"] != entry["sha256"]:
             raise ValueError("Symlink hash does not match its declared referent")
     return data
+
+
+def load_manifest(bundle, verify=True):
+    bundle = Path(bundle)
+    path = bundle / 'manifest.json'
+    if path.is_symlink() or path.stat().st_size > 1024 * 1024:
+        raise ValueError('Unsafe manifest')
+    data = json.loads(path.read_text(encoding='utf-8'))
+    if 'selection' in data:
+        raise ValueError('Deployment selections cannot be supplied in a catalog')
+    _validate_target(bundle, data, verify)
+    targets = data.get('kernel_targets', {})
+    if not isinstance(targets, dict):
+        raise ValueError('Kernel targets must be a mapping')
+    for kernel, target in targets.items():
+        if (not re.fullmatch(r'[A-Za-z0-9._+-]+', kernel) or
+                not isinstance(target, dict) or set(target) != {'baseline', 'profiles', 'runtime'} or
+                kernel == data.get('baseline', {}).get('kernel')):
+            raise ValueError('Invalid or duplicate kernel target')
+        if target['baseline'].get('kernel') != kernel:
+            raise ValueError('Target baseline kernel differs')
+        for profile in target['profiles'].values():
+            if profile.get('available') and profile.get('kernel') != kernel:
+                raise ValueError('Target driver kernel differs')
+        _validate_target(bundle, dict(data, **target), verify)
+    for kernel, driver in data.get('manager', {}).get('linear4', {}).items():
+        base = data if kernel == data['baseline']['kernel'] else targets[kernel]
+        if driver.get('kernel') != kernel or driver.get('sensor') != 'gc2093':
+            raise ValueError('Four-mode driver target differs')
+        view = dict(data)
+        view.update(baseline=base['baseline'], runtime=base['runtime'],
+                    profiles={**base['profiles'], 'gc2093': driver})
+        _validate_target(bundle, view, verify)
+    pairs = set()
+    for option in data.get('manager', {}).get('runtimes', []):
+        if not re.fullmatch(r'[a-z0-9][a-z0-9.-]*', option['id']):
+            raise ValueError('Invalid package choice')
+        for kernel in option['kernels']:
+            if (kernel, option['id']) in pairs or kernel not in {data['baseline']['kernel'], *targets}:
+                raise ValueError('Ambiguous or unknown package target')
+            pairs.add((kernel, option['id']))
+        for kernel, profiles in option.get('driver_profiles', {}).items():
+            base = data if kernel == data['baseline']['kernel'] else targets[kernel]
+            if kernel not in option['kernels'] or not all(
+                    name in option['sensors'] and p['sensor'] == name and p['kernel'] == kernel
+                    for name, p in profiles.items()):
+                raise ValueError('Driver variant differs from package target')
+            _validate_target(bundle, dict(data, baseline=base['baseline'], runtime=base['runtime'],
+                             profiles={**base['profiles'], **profiles}), verify)
+    return data
+
+
+def verify_choice(bundle, manifest, sensor):
+    for entry in all_entries(manifest, sensor):
+        if 'source' in entry:
+            path = _relative(bundle, entry['source'])
+            if not path.is_file() or sha256(path) != entry['sha256']:
+                raise ValueError('Selected payload missing or changed: ' + entry['source'])
 
 
 def all_entries(manifest, sensor, with_runtime=True):

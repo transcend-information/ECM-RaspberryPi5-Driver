@@ -1,20 +1,54 @@
 Transcend ECM For Raspberry Pi - engineering candidate notices
 
-Bundled GC2093 and IMX675 kernel modules:
+Legacy 6.12.25 GC2093 and IMX675 kernel modules:
   GC2093 reference version ecm100-660-baseline.1+gc2093-660.
   Original Pi IMX675 module: srcversion F2AF92DA40C78943503F342.
   License declarations and corresponding-source delivery require release review.
   A binary-only transport format does not remove upstream licensing obligations.
 
-Bundled libcamera and Raspberry Pi IPA:
+Legacy libcamera 0.5.2 and Raspberry Pi IPA:
   libcamera commit bfd68f786964636b09f8122e6c09c230367390e7.
   License texts copied from that reference source's LICENSES directory.
   The directory includes licenses for different upstream components/tools/data;
   their inclusion does not assert that each license applies to every binary.
   Review the matching source file headers and packaging before partner release.
-  The signed IPA and signature were preserved without modification.
+  The legacy signed IPA and signature were preserved without modification.
   Debug sections were removed from a copy of libcamera.so.0.5.2.
 
 The installer does not bundle the operating system or rpicam applications.
 No completed source offer or partner licensing approval is represented by this
 engineering candidate. The corresponding release gate remains false.
+
+rc5 additional 6.18.60 kernel and libcamera 0.7.2 components:
+  Both kernel drivers use unchanged original C source (GPL v2 declarations).
+  GC2093 srcversion CA29E61102520CE872F7BFC; IMX675 F2AF92DA40C78943503F342.
+  libcamera upstream tag v0.7.2+rpt20261009:
+    c682979b50695b93526adb1e66db33743484b63b
+  Sensor helpers, sensor properties and original tuning were integrated; helper
+  Span signatures were adapted to std::span. Internal sources and patch records
+  are retained separately. The new IPA was signed after staged stripping using
+  the public key compiled into the new library; no private key is distributed.
+  The new runtime links the system libpisp 1.7.0; libpisp is not bundled.
+  These additions do not mark the source-offer/partner-release gate complete.
+
+General rc5-1 carries the GPL v2 IMX675 version 1.0.0 module and the DTBO from
+ECM300-RPI5.git 81bcb344 (6.18.13 branch), ecm300-rpi5-20261113.tar.gz.
+The module is XZ compressed for the installer; the ELF is unchanged.
+The tar's PiSP tuning is identified by its hash for host reuse. No deploy.sh
+is executed. The 6.12.25 IMX675 module originates from the October 2 board
+inventory. Git 1a18f156 is the reference source; a rebuild identity is unproven.
+
+IMX675 1.0.1-sensorinfo1, GPL-2.0 kernel driver, 2026-12-01-sensorinfo-6.18.60; derived from ECM300-RPI5.git 81bcb344. The unchanged company overlay is shared with 1.0.0.
+
+IMX675 1.0.1-sensorinfo1-k612: GPL-2.0, 2026-12-01-sensorinfo-6.12.25. Source and provenance accompany the engineering handoff.
+
+IMX675 1.0.2-ecm3001 and its dedicated overlay come from 2026-12-03-ecm3001-6.18.60, derived from the GPL-2.0 sensorinfo1 driver.
+
+RPiCamApp requests-lock.1 private library for Bookworm ECM100 and ECM300 preview
+BSD-2-Clause, see RPiCam-1.7.0.txt. Source tag v1.7.0, commit
+5a3f5965aca96c2d575261e4e4045f0e0481279b at
+https://github.com/raspberrypi/rpicam-apps/tree/5a3f5965aca96c2d575261e4e4045f0e0481279b
+The ECM build serializes completed_requests_.clear() with queueRequest()
+using completed_requests_mutex_. It labels the build ECM requests-lock.1.
+Enabled previews: EGL, DRM, Qt. The private hello library omits libav encoding.
+System camera libraries and other rpicam executables retain their original paths.

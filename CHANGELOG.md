@@ -1,79 +1,28 @@
 # Changelog
 
-This changelog records the legacy `camera-installer` releases. For the Terminal installer, see [terminal/UPDATE_v0.1.1-rc3.md](terminal/UPDATE_v0.1.1-rc3.md).
-
-## [1.0.2] - 2025-11-17
+## `0.2.0~rc5-8+2` · Internal engineering candidate
 
 ### Added
 
-- `build_libcamera.sh`: Added `LIBCAMERA_REPO` and `LIBCAMERA_TAG` parameters to explicitly select the libcamera source and version.
-- `build_libcamera.sh`: Added `git describe --tags --always` to the installation log to record the libcamera version actually built, making troubleshooting and version comparisons easier.
-
-### Changed
-
-- `build_libcamera.sh`: Replaced tracking of `origin/main` with a fixed checkout of `LIBCAMERA_TAG` (default: `v0.5.2+rpt20250903`) to keep installations consistent and reproducible over time.
-- `libcamera_patch.sh`: Uses the same `LIBCAMERA_REPO` and `LIBCAMERA_TAG` settings as `build_libcamera.sh` to avoid version differences between scripts.
-- Documentation: Updated `VERSION` to `1.0.2` and documented `v0.5.2+rpt20250903` as the default libcamera dependency in the README and installation instructions.
+- ECM300 on kernel 6.18.60 now has IMX675 driver `1.0.2-ecm3001` with the dedicated device tree identifier `transcend,ecm300-imx675`. The system Sony driver remains available to other devices.
+- For ECM300 on the matching kernel, Auto prefers the new six-mode driver when the installed shared libcamera 0.8 components pass the compatibility checks. Press `9` to choose another package. Installation requires confirmation with `Y`.
+- Failed operations have a separate log retention limit so repeated successful previews do not displace earlier error reports.
 
 ### Fixed
 
-- Fixed libcamera version drift during reinstallation when following the upstream `main` branch. Running the installer again now retains the selected version instead of unexpectedly upgrading libcamera.
+- On 6.18 with ECM300, the Manager and both `hello` commands check the CSI-2 metadata format before capture. If the device is idle and the formats show the known mismatch, they align the formats and read them back. This resolves a failure to deliver the first frame.
+- On 6.12 with ECM100, a matching runtime uses a patched private preview library to prevent intermittent crashes when the window closes. Sensor timing is unchanged.
+- `ecm-camera verify` selects the package to check using the loaded driver's identity. It checks the files on disk, device binding and runtime separately.
+- On 6.12, the generic UIO module no longer triggers a false camera driver conflict. A genuine conflict still stops installation and displays an error.
 
-## [1.0.1] - 2025-08-14
+### Release contents
 
-### Added
+This branch keeps only the current [Manager release](terminal/releases/v0.2.0-rc5-8+2/). The package still includes selectable drivers and camera runtimes for earlier kernels.
 
-- `install_driver.sh`: Added installation to both module directory bases for **GC2093**. If `/lib/modules` and `/usr/lib/modules` resolve to different locations, the module is installed in both to support different distribution layouts.
-- `check_installation.sh`: Checks both `/lib` and `/usr/lib` for `gc2093.ko(.xz)` and logs the result for each path.
+### Known limitations
 
-### Changed
+- On 6.18 with ECM300, the application reported five dropped frames in one short 5 MP preview at 60 FPS. It reported zero in the five-minute run and in each of two follow-up runs. The application counter alone cannot establish whether the sensor lost frames.
+- After a driver upgrade for the same camera model, `activation_pending` may still read `false` before reboot. Follow the Manager's restart prompt, then run `ecm-camera verify`.
+- Desktop preview was verified. Physical HDMI output remains unverified.
 
-- `install_driver.sh`: Explicitly passes the kernel version from `uname -r` to `depmod` to avoid inconsistent module indexes across environments.
-- `switch_sensor.sh`: Improved `config.txt` switching while preserving existing comments and timestamped backups. An existing `dtoverlay=` line is enabled in place when available; otherwise, a new line is appended.
-- Documentation: Updated installer filenames and project layout examples to `1.0.1`, with explanations of the two module directory bases and Overlay switching behavior.
-
-### Fixed
-
-- Standardized all script installation targets to `.../kernel/drivers/media/i2c/` to reduce errors caused by manually copying to the wrong path.
-- `install_driver.sh`: The IPA JSON check now succeeds when the file is found in any search base, reducing unnecessary rebuilds.
-
-## [1.0.0] - 2025-06-19
-
-### Added
-
-- Initial release.
-- One-click installer for GC2093 and IMX675.
-- `make wizard`, `make port-*`, `make rollback`, `make uninstall`.
-- Desktop integration with a `.desktop` icon and system menu.
-- Fully self-contained `.deb` packaging.
-
-### Changed
-
-- Unified script logs under `Log/`.
-- Refactored `scripts/` with dry-run support and a mutex lock.
-
-### Fixed
-
-- Proper Overlay cleanup on uninstall.
-- Version checking in `env_check.sh`.
-
-## [Unreleased]
-
-### Added
-
-- Extracted `scripts/common.sh` to provide shared logging, error handling, dry-run support, dynamic path detection, and permission checks.
-- Added CLI dry-run support (`-n|--dry-run`).
-- Combined `install_gc2093.sh` and `install_imx675.sh` into the common `install_driver.sh` installer.
-- Rewrote `install_all.sh` to coordinate dependencies, the libcamera build, driver installation, and prompts.
-- Refactored `one_click.sh` to simplify argument parsing and use `install_driver.sh`.
-- Refactored `wizard.sh` to integrate the script workflows and improve the GUI experience.
-- Refactored `switch_sensor.sh` with timestamped backups, argument validation, and dry-run support.
-- Added log rotation to automatically remove logs older than seven days.
-
-### Changed
-
-- Updated README features, project layout, and usage instructions.
-
-### Removed
-
-- Removed the duplicate `install_gc2093.sh` and `install_imx675.sh` scripts, which were replaced by `install_driver.sh`.
+[Installation guide](README.md) · [Preview mode reference](docs/resolutions.md)

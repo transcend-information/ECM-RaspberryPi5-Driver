@@ -9,15 +9,17 @@ import subprocess
 import sys
 import tempfile
 import time
-from .common import message, run, utc_now
+from .common import message, normalize_findings, run, utc_now
 from .manifest import load_manifest
+from .catalog import select_target
+import platform
 from . import __version__
 from .preferences import load_language, save_language
 from .camera import preview as run_preview
 
 # Interactive exposure is independent of installed profiles and CLI support.
 # Hidden sensors remain available for explicit commands and actual-state reports.
-UI_VISIBLE_SENSORS = ("gc2093",)
+UI_VISIBLE_SENSORS = ("gc2093", "imx675")
 
 LABELS = {
     "version": ("工具版本", "Tool version"),
@@ -154,14 +156,8 @@ def section(text):
 
 
 def findings(items, lang, details=False):
-    unique, seen = [], set()
-    for item in items:
-        key = (item.get("code"), json.dumps(item.get("evidence", {}), sort_keys=True, default=str))
-        if key not in seen:
-            unique.append(item)
-            seen.add(key)
-    warning = sum(i.get("severity") in ("WARN", "REPAIR") for i in unique)
-    blocked = sum(i.get("severity") == "BLOCK" for i in unique)
+    unique, summary = normalize_findings(items)
+    warning, blocked = summary["warning_count"], summary["block_count"]
     print(f"{tr('summary', lang)}：{warning} {tr('warn', lang)}，{blocked} {tr('block', lang)}")
     section(tr("differences", lang))
     counts = {"W": 0, "B": 0, "I": 0}
@@ -237,6 +233,12 @@ def elevate(args, bundle):
     forwarded = [args.command, "--sensor", args.sensor, "--lang", args.lang]
     if args.yes or args.command != "restore" or args.backup:
         forwarded.append("--yes")
+    if getattr(args, 'runtime_choice', 'auto') != 'auto':
+        forwarded += ['--runtime-choice', args.runtime_choice]
+    if getattr(args, 'target_kernel', None):
+        forwarded += ['--target-kernel', args.target_kernel]
+    if getattr(args, 'reviewed_plan', None):
+        forwarded += ['--reviewed-plan', args.reviewed_plan]
     if args.backup:
         forwarded += ["--backup", args.backup]
     if args.json:
@@ -267,7 +269,7 @@ def print_result(result, lang):
 
 
 def mutate(args, bundle, manifest):
-    from .deploy import make_plan, apply_plan, restore
+    from .deploy import make_plan, apply_plan, restore, update_state
     if not sys.platform.startswith("linux"):
         raise RuntimeError(tr("linux", args.lang))
     if args.command == "restore":
@@ -284,7 +286,8 @@ def mutate(args, bundle, manifest):
             for index, backup in enumerate(backups, 1):
                 print(f"{index} {backup}")
             pick = input(tr("choose", args.lang)).strip()
-            if not pick.isdigit() or not 1 <= int(pick) <= len(backups):
+            if not pick.isdigit() or len(pick) > 6 or not 1 <= int(pick) <= len(backups):
+                args.restore_cancelled = True
                 return 0
             args.backup = backups[int(pick) - 1]
         if not args.backup or not re.fullmatch(r"[A-Za-z0-9._+-]+", args.backup):
@@ -294,19 +297,24 @@ def mutate(args, bundle, manifest):
         action = {"update-runtime": "runtime"}.get(args.command, args.command)
         report = scan(manifest, args.sensor, action)
         plan = make_plan(bundle, manifest, args.sensor, action, report)
+        if getattr(args, 'reviewed_plan', None) and plan['fingerprint'] != args.reviewed_plan:
+            raise RuntimeError('The reviewed plan has changed. Review a fresh plan before writing.')
         if not args.json:
             render(manifest, report, args.lang)
             section(tr("plan", args.lang))
             findings(plan.get("findings", []), args.lang)
             print(tr("changes", args.lang) + ": " + str(len(plan.get("entries", []))))
         if plan.get("blocked"):
-            save_log({**report, "action": action, "result": "blocked", "findings": plan.get("findings", [])}, args.lang)
+            plan_findings, plan_summary = normalize_findings(plan.get("findings", []))
+            save_log({**report, "action": action, "result": "blocked", "findings": plan_findings,
+                      "selection": getattr(args, 'runtime_decision', report.get('selection')),
+                      "summary": {**report.get("summary", {}), **plan_summary}}, args.lang)
             if args.json:
                 print(json.dumps(plan, ensure_ascii=False, indent=2, default=str))
             else:
                 print(tr("blocked", args.lang))
             return 2
-        if args.command == "update-runtime" and not plan.get("entries"):
+        if args.command == "update-runtime" and not plan.get("entries") and update_state.observe().get("status") != "incomplete":
             from .deploy import _runtime_check
             try:
                 _runtime_check(manifest, report, Path("/"), run)
@@ -332,6 +340,8 @@ def mutate(args, bundle, manifest):
             raise RuntimeError(tr("yes_required", args.lang))
         print(tr("start", args.lang))
         if input(tr("choose", args.lang)).strip() != "1":
+            if args.command == "restore":
+                args.restore_cancelled = True
             print(tr("cancel", args.lang))
             return 0
     if os.geteuid() != 0:
@@ -346,15 +356,38 @@ def mutate(args, bundle, manifest):
                    "release_id": manifest["release_id"], "result": "failed", "error": str(exc)}
         if args.command != "restore":
             failure.update(actual=report.get("actual", {}), findings=plan.get("findings", []))
+        failure['selection'] = getattr(args, 'runtime_decision', None)
         path = save_log(failure, args.lang)
         if path and not args.json:
             print(tr("log", args.lang) + ": " + str(path))
         raise
+    if hasattr(args, 'runtime_decision'):
+        result['runtime_decision'] = args.runtime_decision
+        save_log({'action': args.command, 'sensor': args.sensor, 'operation_id': result.get('operation_id'),
+                  'result': result['status'], 'selection': args.runtime_decision, 'backup_id': result.get('backup_id')}, args.lang)
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
     else:
         print_result(result, args.lang)
     return 0
+
+
+def verification_choice(catalog, kernel, sensor, rows, root=Path('/')):
+    """Match the live module and an installed stack. Never use Install ranking."""
+    from .common import read_text
+    if sensor not in ('gc2093','imx675'):
+        return None
+    module = root / 'sys/module' / sensor
+    identity = (read_text(module/'version'), read_text(module/'srcversion'))
+    eligible = [r for r in rows if r.get('ready') is True and r.get('installed') is True]
+    for row in eligible:
+        profile = select_target(catalog,kernel,row['id'])['profiles'][sensor]
+        if (profile.get('kernel') == kernel and identity[1] and
+                identity == (profile.get('module_version') or '', profile.get('module_srcversion'))):
+            return row
+    # Keep the ordinary detailed failure report for an absent/unknown module.
+    # verify() scans again, independently checking loaded, disk, binding and boot.
+    return next(iter(eligible), None)
 
 
 def verify(manifest, sensor):
@@ -375,7 +408,7 @@ def verify(manifest, sensor):
                                        actual.get("runtime_resolution_matches") and actual.get("app_abi_matches") and
                                        not actual.get("runtime_override_names"))}
     activation_pending = report.get("sensor_state", {}).get("needs_reboot") is True
-    report["verification"] = {"checks": checks, "passed": all(checks.values()) and not activation_pending,
+    report["verification"] = {"choice": manifest.get("selection", {}).get("choice"), "checks": checks, "passed": all(checks.values()) and not activation_pending,
                               "activation_pending": activation_pending,
                               "image_test": "not_run", "timestamp": utc_now()}
     return report
@@ -391,8 +424,8 @@ def camera_test(args, manifest):
         raise RuntimeError(tr("camera_missing", args.lang))
     if args.kind == "preview" and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
         raise RuntimeError(tr("desktop", args.lang))
-    names = ("libcamera-hello", "rpicam-hello") if args.kind == "preview" else ("libcamera-still", "rpicam-still")
-    app = next((shutil.which(name) for name in names if shutil.which(name)), None)
+    from .camera_apps import reported_applications
+    app = reported_applications(report)["hello" if args.kind == "preview" else "still"]
     if not app:
         raise RuntimeError(tr("app_missing", args.lang))
     if not args.yes:
@@ -407,6 +440,8 @@ def camera_test(args, manifest):
     op = time.strftime("capture-%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:8]
     photo = None
     if args.kind == "capture":
+        from .ecm300_preview import prepare
+        prepare(app)
         descriptor, name = tempfile.mkstemp(prefix=op + "-", suffix=".jpg", dir=str(output_dir))
         os.close(descriptor)
         photo = Path(name)
@@ -418,7 +453,15 @@ def camera_test(args, manifest):
     if args.kind == "preview":
         if not args.json:
             print(tr("preview_stop", args.lang), flush=True)
-        result = run_preview(argv)
+        from .mode_preview import LivePreview, measure
+        live = LivePreview(None, lambda _line: None)
+        result = run_preview([*argv, '--verbose', '2'], on_line=live.observe, ready=live.ready)
+        evidence = measure(result, None)
+        got_frame = (evidence['received_frames'] > 0 if evidence['count_from_summary'] else live.ready.is_set())
+        result['first_frame_seen'] = evidence['window_observed'] and got_frame
+        if result['timed_out']:
+            result['stderr'] += '\nTimed out waiting for the first frame and preview window. Retry preview.'
+
     else:
         result = run(argv, timeout=40)
     valid_photo = False
@@ -428,6 +471,8 @@ def camera_test(args, manifest):
             stream.seek(-2, 2)
             valid_photo = first == b"\xff\xd8" and stream.read(2) == b"\xff\xd9"
     success = (result["returncode"] == 0 or (args.kind == "preview" and result.get("user_stopped"))) and (args.kind == "preview" or valid_photo)
+    if args.kind == "preview":
+        success = success and result["first_frame_seen"] and not result["timed_out"]
     tested = {**report, "action": "test", "operation_id": op,
               "result": ("capture_file_created" if args.kind == "capture" else "application_completed") if success else "failed",
               "test_result": {**result, "kind": args.kind,
@@ -454,6 +499,9 @@ def parser():
     p.add_argument("--sensor", choices=("auto", "gc2093", "imx675"), default="auto")
     p.add_argument("--json", action="store_true")
     p.add_argument("--details", action="store_true")
+    p.add_argument("--runtime-choice", default="auto", help="Automatic or a runtime ID from the package catalog")
+    p.add_argument("--target-kernel", help="Full kernel ABI of the catalog package to prepare or deploy")
+    p.add_argument("--reviewed-plan", help=argparse.SUPPRESS)
     p.add_argument("--yes", action="store_true")
     p.add_argument("--backup")
     p.add_argument("--output", type=Path)
@@ -623,6 +671,8 @@ def execute(args, bundle, manifest):
     if args.command == "plan":
         from .deploy import make_plan
         result = make_plan(bundle, manifest, args.sensor, args.action, report)
+        if hasattr(args, 'runtime_decision'):
+            result['runtime_decision'] = args.runtime_decision
         if args.json:
             print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
         else:
@@ -650,7 +700,62 @@ def main(argv=None):
     args.lang = args.lang or load_language()
     bundle = Path(__file__).resolve().parents[1]
     try:
-        manifest = load_manifest(bundle)
+        catalog = load_manifest(bundle, verify=False)
+        manifest = select_target(catalog, platform.release())
+        if catalog.get('manager'):
+            from . import manager
+            if args.target_kernel and args.command not in ('plan', 'install', 'switch', 'update-runtime'):
+                raise ValueError('--target-kernel applies only to a deployment plan or action')
+            if args.command == 'menu':
+                return manager.home(args, bundle, catalog)
+            if args.command != 'restore':
+                state = None
+                if args.sensor == 'auto':
+                    from .environment import detect_sensor_state
+                    state = detect_sensor_state(manifest)
+                sensor = args.sensor if state is None else state.get('selected_sensor')
+                installing = args.command in ('install', 'switch', 'plan', 'update-runtime')
+                if installing and args.sensor == 'auto':
+                    if not sys.stdin.isatty() or args.json:
+                        raise ValueError('Select --sensor gc2093 or imx675')
+                    sensor = select_sensor(manifest, args.lang)
+                    if not sensor:
+                        return 0
+                if sensor:
+                    args.sensor = sensor
+                rows = manager.options(bundle, catalog, sensor, installed_only=not installing) if sensor else []
+                if installing:
+                    from . import target_packages
+                    from .catalog import package_view
+                    kernel = args.target_kernel or platform.release()
+                    packages = target_packages.choices(catalog, sensor, platform.release(), rows)
+                    if args.runtime_choice == 'auto':
+                        picked = target_packages.recommendation(packages, kernel)
+                    else:
+                        picked = next((r for r in packages if r['kernel'] == kernel and r['id'] == args.runtime_choice), None)
+                elif args.command == 'verify' and args.runtime_choice == 'auto':
+                    picked = verification_choice(catalog,platform.release(),sensor,rows)
+                else:
+                    picked = manager.choose(rows, args.runtime_choice)
+                args.runtime_decision = {'policy': args.runtime_choice, 'candidates': rows,
+                                         'selected': picked['id'] if picked else None}
+                if picked:
+                    manifest = (package_view(catalog, picked['kernel'], picked['id'], sensor) if installing else
+                                select_target(catalog, platform.release(), picked['id']))
+                    if installing:
+                        args.target_kernel = picked['kernel']
+                        args.runtime_decision['target'] = picked
+                    args.runtime_choice = picked['id']
+                elif installing or args.command in ('verify', 'test'):
+                    issue = {'result': 'unavailable', 'blocked': True, 'sensor': sensor, 'action': args.command,
+                             'selection': {'policy': args.runtime_choice, 'candidates': rows, 'selected': None},
+                             'error': 'Requested runtime is unavailable; files retained'}
+                    import uuid
+                    issue['operation_id'] = uuid.uuid4().hex
+                    report_path = save_log(issue, args.lang)
+                    issue['report_path'] = str(report_path) if report_path else None
+                    print(json.dumps(issue, ensure_ascii=False))
+                    return 2
         return execute(args, bundle, manifest)
     except KeyboardInterrupt:
         print(tr("error", args.lang) + ": " + tr("interrupted", args.lang), file=sys.stderr)

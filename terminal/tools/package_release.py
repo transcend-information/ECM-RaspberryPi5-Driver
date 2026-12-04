@@ -16,6 +16,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ecm.manifest import load_manifest
+from ecm.catalog import catalog_entries, NEW_LDCONF
 
 
 MAX_BINARY_BYTES = 128 * 1024 * 1024
@@ -139,6 +140,9 @@ def _payload_type(source, target, data):
         if path.parts[0] != "runtime":
             raise ValueError("Userspace ELF must be under runtime/")
         elf = data
+    elif name == PurePosixPath(NEW_LDCONF).name:
+        if path.parts[0] != 'runtime' or target != NEW_LDCONF or len(data) > 512:
+            raise ValueError('Invalid runtime loader configuration')
     elif name == "ipa_rpi_pisp.so.sign":
         if path.parts[0] != "runtime" or not data or len(data) > 65536:
             raise ValueError("Invalid IPA signature payload")
@@ -204,8 +208,13 @@ def _members(bundle, manifest, engineering):
         included += 1
     if not included:
         raise ValueError("No allowlisted license/notice files")
-    entries = [entry for profile in manifest["profiles"].values() for entry in profile.get("files", [])]
-    entries += manifest.get("runtime", {}).get("files", [])
+    from ecm import hello_runtime
+    if any(row['id'] == hello_runtime.CHOICE for row in manifest.get('manager', {}).get('runtimes', [])):
+        library = _safe_regular(bundle, hello_runtime.SOURCE, MAX_BINARY_BYTES)
+        if _digest(library) != hello_runtime.SHA256:
+            raise ValueError('Private hello library checksum differs')
+        files[hello_runtime.SOURCE] = (library, 0o644)
+    entries = catalog_entries(manifest)
     for entry in entries:
         if "source" not in entry:
             continue

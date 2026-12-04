@@ -1,7 +1,6 @@
-README.md text eol=lf
-docs/*.md text eol=lf
-*.code-workspace text eol=lf
-.gitignore text eol=lf
-.gitattributes text eol=lf
-# Preserve the original legacy README exactly.
-docs/legacy/README_camera-installer.md -text
+* text=auto eol=lf
+terminal/payload/** -text
+terminal/runtime/** -text
+*.deb binary
+*.png binary
+terminal/tools/requests-lock.patch -whitespace

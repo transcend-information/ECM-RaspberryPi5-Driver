@@ -1,22 +1,28 @@
 #!/usr/bin/python3
 """Desktop and SSH entry point; privilege elevation stays inside the tool."""
-import subprocess
+
 import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+entry = Path(__file__).resolve()
+installed = entry.parent.parent / "lib/transcend-ecm-terminal" if entry.parent.name == "bin" else Path("/usr/lib/transcend-ecm-terminal")
 
 args = sys.argv[1:]
 desktop = bool(args and args[0] == "--desktop")
 if desktop:
     args = args[1:]
-    sys.path.insert(0, "/usr/lib/transcend-ecm-terminal")
+    sys.path.insert(0, str(installed))
     from ecm.desktop import launch
-    sys.exit(launch(args, child_argv=["/usr/bin/ecm-camera", "--desktop-child"]))
+    child = str(entry) if entry.parent.name == "bin" else "/usr/bin/ecm-camera"
+    sys.exit(launch(args, child_argv=[child, "--desktop-child"]))
 desktop_child = bool(args and args[0] == "--desktop-child")
 if desktop_child:
     args = args[1:]
 font_warning = bool(desktop_child and args and args[0] == "--desktop-font-warning")
 if font_warning:
     args = args[1:]
-sys.path.insert(0, "/usr/lib/transcend-ecm-terminal")
+sys.path.insert(0, str(installed))
 try:
     from ecm.preferences import load_language
     language = load_language()
@@ -32,9 +38,9 @@ if font_warning:
     print("Desktop font size could not be set to 12 pt; using your terminal settings." if english else
           "無法套用桌面 12pt 字號，已沿用您目前的終端機設定。", flush=True)
 try:
-    status = subprocess.call([
-        sys.executable, "-B", "/usr/lib/transcend-ecm-terminal/launcher.py", *args
-    ])
+    # Keep the foreground process alive when Preview handles Ctrl+C.
+    from ecm.cli import main
+    status = main(args)
 except KeyboardInterrupt:
     status = 130
 except OSError as error:

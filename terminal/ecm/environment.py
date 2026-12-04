@@ -13,6 +13,8 @@ import stat
 from pathlib import Path, PurePosixPath
 
 from . import common
+from .catalog import select_target
+from .camera_apps import select_applications
 
 
 MAX_TEXT = 128 * 1024
@@ -255,7 +257,9 @@ def _boot(reader, profiles):
                 frequencies = [int.from_bytes(raw[index:index + 8], "big")
                                for index in range(0, len(raw), 8)]
                 result["live_frequency_hz"].extend(frequencies)
-            result["live_nodes"].append({"sensor": sensor, "path": logical,
+            lanes_raw = reader.read(logical + "/port/endpoint/data-lanes", binary=True)
+            lanes = [int.from_bytes(lanes_raw[i:i+4], "big") for i in range(0, len(lanes_raw), 4)] if lanes_raw and len(lanes_raw) % 4 == 0 else []
+            result["live_nodes"].append({"sensor": sensor, "path": logical, "data_lanes": lanes,
                                          "link_frequency_hz": frequencies})
     except (OSError, ValueError) as exc:
         reader.error(dt_root, exc)
@@ -412,13 +416,6 @@ def _management(reader, manifest, sensor, file_states, boot):
 def inspect_environment(manifest, sensor="gc2093", action="check", root=Path("/"), runner=common.run):
     """Return a complete passive report, including failures and unknown values."""
     reader = _Reader(root)
-    boot = _boot(reader, manifest.get("profiles", {}))
-    sensor_state = _sensor_state(reader, manifest, boot)
-    if sensor in (None, "auto"):
-        sensor = sensor_state["selected_sensor"]
-    baseline = manifest.get("baseline", {})
-    profile = manifest.get("profiles", {}).get(sensor, {})
-    runtime = manifest.get("runtime", {})
     findings, comparisons, probes = [], [], {}
 
     def add(severity, code, zh, en, stages=None, evidence=None):
@@ -449,6 +446,15 @@ def inspect_environment(manifest, sensor="gc2093", action="check", root=Path("/"
 
     architecture = _value(command("architecture", ["uname", "-m"]))
     kernel = _value(command("kernel", ["uname", "-r"])) or reader.read("/proc/sys/kernel/osrelease")
+    if not manifest.get("selection", {}).get("package_target"):
+        manifest = select_target(manifest, kernel)
+    boot = _boot(reader, manifest.get("profiles", {}))
+    sensor_state = _sensor_state(reader, manifest, boot)
+    if sensor in (None, "auto"):
+        sensor = sensor_state["selected_sensor"]
+    baseline = manifest.get("baseline", {})
+    profile = manifest.get("profiles", {}).get(sensor, {})
+    runtime = manifest.get("runtime", {})
     model = reader.read("/proc/device-tree/model") or reader.read("/sys/firmware/devicetree/base/model")
     os_info = _os_release(reader)
     glibc_text = _value(command("glibc", ["getconf", "GNU_LIBC_VERSION"]))
@@ -498,7 +504,7 @@ def inspect_environment(manifest, sensor="gc2093", action="check", root=Path("/"
     for field, flag in (("disk_path", "filename"), ("version", "version"),
                         ("srcversion", "srcversion"), ("vermagic", "vermagic")):
         if module_name:
-            module[field] = _value(command("module_" + field, ["modinfo", "-F", flag, module_name]))
+            module[field] = _value(command("module_" + field, ["modinfo", "-F", flag, "-k", kernel, module_name] if kernel else ["modinfo", "-F", flag, module_name]))
     expected_srcversion = profile.get("module_srcversion")
     srcversion_matches = (isinstance(expected_srcversion, str) and bool(expected_srcversion.strip()) and
                           module["loaded_srcversion"] == expected_srcversion)
@@ -548,9 +554,15 @@ def inspect_environment(manifest, sensor="gc2093", action="check", root=Path("/"
                 label_en + " artifacts are missing or differ; installation can repair them after backup, while switching needs the complete stack.",
                 stages, {"component": component, "different": [item["target"] for item in subset if not item["match"]]})
 
-    app_candidates = ["/usr/local/bin/libcamera-hello", "/usr/bin/libcamera-hello",
-                      "/usr/local/bin/rpicam-hello", "/usr/bin/rpicam-hello"]
-    actual["app"] = next((path for path in app_candidates if reader.exists(path)), None)
+    actual["applications"] = select_applications(reader.exists)
+    if runtime.get('host_files'):
+        from .runtime_selection import optional_still
+        actual['applications'] = {'hello': runtime['hello'] if reader.exists(runtime['hello']) else None,
+                                  'still': optional_still(runtime, reader, root, runner)}
+    elif manifest.get('selection', {}).get('choice'):
+        from .runtime_selection import compatibility_apps
+        actual['applications'] = compatibility_apps(runtime, reader, root, runner)
+    actual["app"] = actual["applications"]["hello"]
     if actual["app"]:
         version_result = command("app_version", [actual["app"], "--version"], timeout=15)
         text = version_result["stdout"] + "\n" + version_result["stderr"]
@@ -583,6 +595,17 @@ def inspect_environment(manifest, sensor="gc2093", action="check", root=Path("/"
             "尚未找到 libcamera-hello 或 rpicam-hello；Driver 檢查仍可繼續，影像測試工具待補。",
             "libcamera-hello/rpicam-hello was not found; driver inspection continues, but capture tools are missing.",
             ["verify", "test"])
+    still = actual["applications"]["still"]
+    if still:
+        version_result = command("still_version", [still, "--version"], timeout=15)
+        ldd = command("still_dependencies", ["ldd", still])
+        missing = re.findall(r"^\s*(\S+)\s+=>\s+not found\s*$", ldd["stdout"], re.M)
+        actual["still_check"] = {"path": still, "version_exit": version_result["returncode"],
+                                 "ldd_exit": ldd["returncode"], "dependencies_missing": missing}
+        if missing or version_result["returncode"] != 0 or ldd["returncode"] != 0:
+            add("WARN", "STILL_RUNTIME_CHECK_INCOMPLETE", "無法完整確認拍照程式的載入配套。",
+                "The still application's runtime could not be fully inspected.",
+                evidence=actual["still_check"])
     if actual["app_version"]:
         compare("app_version", str(baseline.get("app_version", "")).lstrip("v") or None,
                 actual["app_version"].lstrip("v"), "APP_VERSION", "影像應用程式版本比對", "Camera application version comparison")
@@ -611,6 +634,13 @@ def inspect_environment(manifest, sensor="gc2093", action="check", root=Path("/"
             "Disk artifacts match, but the application's resolved libcamera identity is not confirmed.",
             evidence={"app": actual["app"], "libraries": actual["libraries"]})
 
+    if runtime.get('host_files'):
+        from .runtime_selection import check_host
+        observed = check_host(runtime, root, runner)
+        actual.update(host_runtime=observed, runtime_payload_matches=observed['ready'],
+                      runtime_resolution_matches=observed['ready'], app_abi_matches=observed['ready'])
+        if not observed['ready']:
+            add("WARN", "HOST_RUNTIME_UNAVAILABLE", "系統影像配套不符", observed['reason'], ["runtime"])
     busy_result = command("camera_processes", ["ps", "-eo", "pid=,comm="])
     busy = []
     if busy_result["returncode"] == 0:
@@ -667,22 +697,12 @@ def inspect_environment(manifest, sensor="gc2093", action="check", root=Path("/"
         add("WARN", "PROBE_COLLECTION_PARTIAL", "部分檢查工具不存在或逾時；報告保留未確認項目。",
             "Some inspection tools were missing or timed out; their results remain unconfirmed.",
             evidence={"probes": incomplete_probes})
-    warning_number = block_number = other_number = 0
-    for finding in findings:
-        if finding["severity"] in ("WARN", "REPAIR"):
-            warning_number += 1
-            finding["finding_id"] = "W%02d" % warning_number
-        elif finding["severity"] == "BLOCK":
-            block_number += 1
-            finding["finding_id"] = "B%02d" % block_number
-        else:
-            other_number += 1
-            finding["finding_id"] = "I%02d" % other_number
+    findings, counts = common.normalize_findings(findings)
     return {"schema_version": 1, "timestamp": common.utc_now(), "sensor": sensor,
             "action": action, "actual": actual, "module": module, "boot": boot,
+            "selection": manifest.get('selection'), "runtime_stack_id": runtime.get('stack_id'),
             "sensor_state": sensor_state,
             "file_states": states, "management": management, "findings": findings,
             "comparisons": comparisons, "busy": busy, "collection_status": probes,
             "collection_failures": reader.failures,
-            "summary": {"environment_check_complete": True, "warning_count": warning_number,
-                        "block_count": block_number, "capture_validation": "not_performed"}}
+            "summary": {"environment_check_complete": True, **counts, "capture_validation": "not_performed"}}

@@ -39,7 +39,7 @@ def mapped(root, absolute_linux_path):
     return Path(root).joinpath(*value.parts[1:])
 
 
-def atomic_json(path, obj):
+def atomic_json(path, obj, *, mode=0o600):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.is_symlink():
@@ -51,8 +51,14 @@ def atomic_json(path, obj):
             stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
-        os.chmod(name, 0o600)
+        os.chmod(name, mode)
         os.replace(name, path)
+        if os.name == 'posix':
+            directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(directory)
+            finally:
+                os.close(directory)
     finally:
         if os.path.exists(name):
             os.unlink(name)
@@ -64,6 +70,26 @@ def issue(severity, code, zh, en, stages=None, evidence=None):
     return {"severity": severity, "code": code,
             "message": {"zh-TW": zh, "en": en},
             "stages": list(stages or []), "evidence": evidence or {}}
+
+
+def normalize_findings(items):
+    """Return copied, unique findings and counts used by reports and the UI."""
+    findings, seen = [], set()
+    counts = {"W": 0, "B": 0, "I": 0}
+    for item in items:
+        key = (item.get("code"), item.get("severity"),
+               tuple(sorted(item.get("stages", []))),
+               json.dumps(item.get("evidence", {}), sort_keys=True, default=str))
+        if key in seen:
+            continue
+        seen.add(key)
+        finding = dict(item)
+        severity = finding.get("severity")
+        prefix = "B" if severity == "BLOCK" else "W" if severity in ("WARN", "REPAIR") else "I"
+        counts[prefix] += 1
+        finding["finding_id"] = "%s%02d" % (prefix, counts[prefix])
+        findings.append(finding)
+    return findings, {"warning_count": counts["W"], "block_count": counts["B"]}
 
 
 def run(args, timeout=15, env=None, stdout_filter=None):

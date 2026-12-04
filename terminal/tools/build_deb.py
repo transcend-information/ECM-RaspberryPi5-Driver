@@ -14,7 +14,7 @@ from ecm.manifest import load_manifest
 from tools.package_release import _members, _release_gate, _safe_regular, _text, MAX_TEXT_BYTES
 
 PACKAGE = "transcend-ecm-terminal"
-VERSION = "0.1.1~rc3-1"
+VERSION = "0.2.0~rc5-8+2"
 PREFIX = "usr/lib/" + PACKAGE
 
 
@@ -28,19 +28,26 @@ def prepare(bundle, stage, engineering):
     files = {PREFIX + "/" + name: value for name, value in members.items()}
     for source, target, mode in (
         ("packaging/ecm-camera", "usr/bin/ecm-camera", 0o755),
+        ("packaging/terminal-hello", PREFIX + "/terminal-hello", 0o755),
+        ("packaging/terminal-hello.bash", PREFIX + "/terminal-hello.bash", 0o644),
         ("packaging/debian/ecm-for-raspberry-pi.desktop", "usr/share/applications/transcend-ecm-terminal.desktop", 0o644),
         ("packaging/DEB_USAGE_zh-TW.txt", "usr/share/doc/" + PACKAGE + "/DEB_USAGE_zh-TW.txt", 0o644),
         ("docs/QUICK_START_en.txt", "usr/share/doc/" + PACKAGE + "/QUICK_START_en.txt", 0o644),
         ("docs/QUICK_START_zh-TW.txt", "usr/share/doc/" + PACKAGE + "/QUICK_START_zh-TW.txt", 0o644),
     ):
         files[target] = (_text(_safe_regular(bundle, source, MAX_TEXT_BYTES), source), mode)
+    icon = "packaging/icons/transcend-ecm-camera.png"
+    files["usr/share/icons/hicolor/128x128/apps/transcend-ecm-camera.png"] = (_safe_regular(bundle, icon, 128 * 1024), 0o644)
     control = _text(_safe_regular(bundle, "packaging/debian/control", MAX_TEXT_BYTES), "control").decode()
     expected = {"Package": PACKAGE, "Version": VERSION, "Architecture": "arm64"}
     for key, value in expected.items():
         if not re.search(r"^" + key + r": " + re.escape(value) + r"$", control, re.M):
             raise ValueError("Debian control identity differs: " + key)
-    if re.search(r"^(Pre-Depends|Conflicts|Replaces|Breaks):", control, re.M):
-        raise ValueError("This separate candidate must not replace or conflict with the legacy package")
+    for field in ('Conflicts','Replaces'):
+        if re.findall(r'^'+field+r': (.+)$',control,re.M)!=['transcend-ecm100-partner']:
+            raise ValueError('Only the Partner Edition can be replaced')
+    if re.search(r"^(Pre-Depends|Breaks):",control,re.M):
+        raise ValueError("Unexpected Debian transition")
     installed_kib = (sum(len(data) for data, _ in files.values()) + 1023) // 1024
     control = control.rstrip() + "\nInstalled-Size: " + str(installed_kib) + "\n"
     files["DEBIAN/control"] = (control.encode(), 0o644)

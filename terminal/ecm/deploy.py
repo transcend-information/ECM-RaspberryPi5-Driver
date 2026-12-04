@@ -5,6 +5,7 @@ An alternate root is only a Python fixture facility; it must never be a CLI flag
 """
 from contextlib import contextmanager
 import hashlib
+from fnmatch import fnmatchcase
 import json
 import os
 from pathlib import Path
@@ -16,13 +17,18 @@ import struct
 import tempfile
 import uuid
 
-from . import common, manifest as manifests, transaction
+from . import common, manifest as manifests, transaction, update_state
 
 STATE = '/var/lib/transcend-ecm/state.json'
 RECEIPTS = '/var/lib/transcend-ecm/receipts'
 BACKUPS = '/var/backups/ecm-terminal'
-LOCK = '/var/lib/transcend-ecm/.operation.lock'
+LOCK = update_state.LOCK
 ACTIONS = {'install', 'switch', 'runtime'}
+
+
+from .catalog import select_target, package_view, SelectedManifest, runtime_paths
+from . import target_packages
+from .camera_apps import reported_applications
 
 
 def _fixture(root):
@@ -68,7 +74,8 @@ def _issue(code, text, stages):
 def _override(profile):
     # kmod depmod.d kernel patterns are POSIX ERE, not literal strings.
     kernel = ''.join('\\' + c if c in r'.^$*+?{}[]\|()' else c for c in profile['kernel'])
-    return {'target': '/etc/depmod.d/transcend-ecm-' + profile['module_name'] + '.conf',
+    suffix = '' if profile['kernel'] == '6.12.25+rpt-rpi-2712' else '-' + profile['kernel']
+    return {'target': '/etc/depmod.d/transcend-ecm-' + profile['module_name'] + suffix + '.conf',
             'content': '# Transcend ECM: exact validated kernel only\n'
                        'override ' + profile['module_name'] + ' ^' + kernel + '$ updates/transcend\n',
             'mode': 0o644, 'component': 'module-index'}
@@ -85,30 +92,64 @@ def _loaded_matches(profile, loaded):
     return bool(version) and loaded.get('loaded_version') == version
 
 
-def make_plan(bundle, manifest, sensor, action, snapshot, root=Path('/')):
+def make_plan(bundle, manifest, sensor, action, snapshot, root=Path('/'), *, runner=common.run):
     """Return a complete read-only proposal, including blockers and preimages."""
     if action not in ACTIONS or sensor not in manifest['profiles']:
         raise ValueError('Unknown action or profile')
     root = Path(root).resolve()
+    if not isinstance(manifest, SelectedManifest):
+        manifest = select_target(manifest, snapshot.get('actual', {}).get('kernel'))
     profile = manifest['profiles'][sensor]
     runtime = manifest['runtime']
     findings = list(snapshot.get('findings', []))
     entries, changes, config_files = [], [], []
+    selection = manifest.get('selection', {})
+    explicit = selection.get('package_target')
+    if explicit and explicit != sensor:
+        raise ValueError('Selected package sensor differs')
+    running = snapshot['actual'].get('kernel')
+    cross = bool(explicit and running != profile.get('kernel') and action == 'install')
+    pending = None
+    if explicit:
+        manifests.verify_choice(bundle, manifest, sensor)
+    if cross:
+        findings = [dict(f, severity='WARN') if f['code'] in {'KERNEL', 'CAMERA_BUSY'} else f for f in findings]
+    def warn(code, message):
+        findings.append(common.issue('WARN', code, message, message, stages=[action]))
+
+    def add_block(code, text, stages, aliases=()):
+        # A preflight report may already contain this same blocking root cause.
+        # Retain its richer evidence; a warning must never suppress a blocker.
+        codes = {code, *aliases}
+        if not any(f.get('code') in codes and f.get('severity') == 'BLOCK' and
+                   (not f.get('stages') or action in f['stages']) for f in findings):
+            findings.append(_issue(code, text, stages))
+
+    if explicit and not running:
+        add_block('RUNNING_KERNEL_UNKNOWN', 'Cannot establish the running kernel.', list(ACTIONS))
+    if explicit and action != 'install' and running != profile.get('kernel'):
+        add_block('CROSS_KERNEL_ACTION', 'Use Install to prepare a package for another kernel.', list(ACTIONS))
+    if manifest.get('selection', {}).get('supported') is False:
+        add_block('KERNEL_NO_BINARY', 'Kernel 沒有匹配成品／No matching kernel binary.', list(ACTIONS), aliases=('KERNEL',))
     if action in {'install', 'switch'} and not profile.get('available'):
         findings.append(_issue('PROFILE_UNAVAILABLE', '此相機尚未開放安裝／This profile is unavailable.', ['install', 'switch']))
     if action in {'install', 'switch'}:
         actual = snapshot.get('actual', {})
-        if actual.get('kernel') != profile.get('kernel'):
-            findings.append(_issue('KERNEL_NO_BINARY', 'Kernel 沒有匹配成品／No matching kernel binary.', ['install', 'switch']))
+        if not cross and actual.get('kernel') != profile.get('kernel'):
+            add_block('KERNEL_NO_BINARY', 'Kernel 沒有匹配成品／No matching kernel binary.', ['install', 'switch'], aliases=('KERNEL',))
         if actual.get('architecture') != profile.get('architecture'):
-            findings.append(_issue('ARCHITECTURE_MISMATCH', '架構不符／Architecture mismatch.', ['install', 'switch']))
+            add_block('ARCHITECTURE_MISMATCH', '架構不符／Architecture mismatch.', ['install', 'switch'], aliases=('ARCHITECTURE',))
         if not str(actual.get('model', '')).startswith(manifest['baseline']['model_prefix']):
-            findings.append(_issue('MODEL_UNSUPPORTED', '機型不符／Unsupported board model.', ['install', 'switch']))
+            add_block('MODEL_UNSUPPORTED', '機型不符／Unsupported board model.', ['install', 'switch'], aliases=('BOARD_MODEL',))
     if action == 'runtime' and snapshot.get('actual', {}).get('architecture') != manifest['baseline']['architecture']:
         findings.append(_issue('RUNTIME_ARCHITECTURE_MISMATCH', '影像配套架構不符／Runtime architecture mismatch.', ['runtime']))
     driver = [_entry(bundle, x, 'driver') for x in profile.get('files', [])]
     runtime_entries = [_entry(bundle, x, 'runtime') for x in runtime.get('files', [])]
     runtime_ok = bool(runtime_entries) and all(_matches(x, root) for x in runtime_entries)
+    if runtime.get('host_files'):
+        runtime_ok = snapshot.get('actual', {}).get('host_runtime', {}).get('ready') is True
+        if not runtime_ok and not (explicit and action == 'install'):
+            add_block('HOST_RUNTIME_UNAVAILABLE', '系統影像配套不符／Installed system runtime failed validation.', list(ACTIONS))
     if sensor not in runtime.get('supported_profiles', []):
         findings.append(_issue('RUNTIME_PROFILE_UNSUPPORTED', '影像配套不支援此相機／Runtime does not support this profile.', list(ACTIONS)))
     if action in {'install', 'runtime'} and not runtime_ok and not runtime.get('available'):
@@ -122,22 +163,43 @@ def make_plan(bundle, manifest, sensor, action, snapshot, root=Path('/')):
         for name in live:
             if name in manifest['profiles'] and name not in runtime.get('supported_profiles', []):
                 findings.append(_issue('ACTIVE_PROFILE_RUNTIME_CONFLICT', '執行中的相機不在配套支援範圍／Active sensor not supported by runtime.', ['runtime']))
+    if explicit and action == 'install':
+        detected = snapshot['sensor_state'].get('active_sensor')
+        if detected != sensor:
+            warn('DETECTED_TARGET_DIFF', 'Detected camera: ' + (detected or 'unidentified') + '; install target: ' + sensor)
+        if cross:
+            pending = 'Boot the target kernel and run Install again to review activation.'
+        else:
+            qualified, reason = target_packages.runtime_assessment(bundle, manifest, snapshot, root, runner)
+            if not qualified:
+                pending = reason
+            elif detected and detected != sensor and not runtime_ok:
+                pending = 'Keep the current camera runtime for this session. Recheck after switching hardware.'
+        if pending:
+            warn('TARGET_ACTIVATION_PENDING' if cross else 'TARGET_RUNTIME_PENDING', pending)
     candidates = []
-    if action == 'install':
+    if cross:
+        candidates.extend(target_packages.prepared_entries(driver + runtime_entries, selection))
+    elif action == 'install':
         candidates.extend(driver + [_override(profile)] if profile.get('available') else [])
-    if action in {'install', 'runtime'} and not runtime_ok:
-        candidates.extend(runtime_entries)
+    if not cross and action in {'install', 'runtime'} and not runtime_ok:
+        candidates.extend(target_packages.prepared_entries(runtime_entries, selection) if pending else runtime_entries)
     if action == 'switch':
         if not driver or not all(_matches(x, root) for x in driver) or not _matches(_override(profile), root):
             findings.append(_issue('SWITCH_NEEDS_INSTALL', '目標成品或索引設定不完整，請先安裝／Install the complete target profile first.', ['switch']))
         if not runtime_ok:
             findings.append(_issue('SWITCH_NEEDS_RUNTIME', '影像配套不匹配，請先修復／Repair runtime before switching.', ['switch']))
     for item in candidates:
+        if item['component'] == 'prepared':
+            try:
+                _check_secure_dir(common.mapped(root, item['target']).parent, root)
+            except (OSError, ValueError) as exc:
+                add_block('UNSAFE_PREPARATION_DIRECTORY', str(exc), [action])
         item['before'] = _observe(item, root)
         if not _matches(item, root):
             entries.append(item)
             changes.append({'component': item['component'], 'target': item['target'], 'operation': 'replace' if item['before']['kind'] != 'absent' else 'create'})
-    if action in {'install', 'switch'} and profile.get('available'):
+    if not cross and action in {'install', 'switch'} and profile.get('available'):
         try:
             cfg = common.mapped(root, '/boot/firmware/config.txt')
             result = transaction.plan_config(cfg, profile['overlay_name'])
@@ -151,27 +213,46 @@ def make_plan(bundle, manifest, sensor, action, snapshot, root=Path('/')):
                 changes.append({'component': 'boot', 'target': target, 'operation': 'replace'})
         except (OSError, ValueError) as exc:
             findings.append(_issue('BOOT_CONFIG_REVIEW', '開機設定需確認／Boot configuration needs review: ' + str(exc), ['install', 'switch']))
-    if snapshot.get('busy') and action in {'install', 'runtime'}:
+    try:
+        _check_secure_dir(common.mapped(root, LOCK).parent, root)
+    except (OSError, ValueError) as exc:
+        add_block('UNSAFE_TRANSACTION_DIRECTORY', str(exc), list(ACTIONS))
+    if not cross and snapshot.get('busy') and action in {'install', 'runtime'}:
         findings.append(_issue('CAMERA_BUSY', '請先關閉相機程式／Close camera applications first.', ['install', 'runtime']))
+    findings, summary = common.normalize_findings(findings)
     # Environment stages name actions; internal labels cover explicit dependencies.
     stages = {'runtime'} if action == 'runtime' else {action, 'driver', 'boot', 'runtime'}
     blocked = any(f.get('severity') == 'BLOCK' and (not f.get('stages') or bool(stages.intersection(f['stages']))) for f in findings)
-    before_files = [{'target': x['target'], 'observed': _observe(x, root)} for x in driver + runtime_entries]
+    watched = candidates if cross else driver + runtime_entries + candidates
+    before_files = {e['target']: _observe(e, root) for e in watched}
+    before_files = [{'target': k, 'observed': v} for k, v in sorted(before_files.items())]
     plan = {'schema_version': 1, 'release_id': manifest['release_id'], 'sensor': sensor,
             'action': action, 'entries': entries, 'config_files': config_files,
-            'findings': findings, 'changes': changes, 'blocked': blocked,
+            'findings': findings, 'summary': summary, 'changes': changes, 'blocked': blocked,
             'needs_reboot': (any(e['component'] in {'driver', 'boot', 'module-index'} for e in entries) or
                              (action != 'runtime' and (not _loaded_matches(profile, snapshot.get('module', {})) or
                               snapshot.get('boot', {}).get('live_frequency_hz') != [profile.get('link_frequency_hz')]))),
             'runtime_retained': runtime_ok, 'kernel': snapshot.get('actual', {}).get('kernel'),
+            'selection': manifest.get('selection'), 'runtime_stack_id': runtime.get('stack_id'),
             'before_files': before_files, 'actual': snapshot.get('actual', {}),
             'manifest_sha256': common.sha256(Path(bundle) / 'manifest.json')}
+    if explicit:
+        plan.update(target_kernel=profile['kernel'], prepare_only=cross, runtime_pending=pending,
+                    detected_sensor=snapshot['sensor_state'].get('active_sensor'))
+        if cross:
+            plan.update(needs_reboot=False, runtime_retained=False)
     plan['fingerprint'] = _fingerprint(plan)
     return plan
 
 
 def _fingerprint(plan):
-    return _digest({key: plan[key] for key in ('release_id', 'sensor', 'action', 'entries', 'before_files', 'actual', 'manifest_sha256')})
+    data = {key: plan.get(key) for key in ('release_id', 'sensor', 'action', 'entries', 'before_files', 'manifest_sha256',
+                                             'selection', 'runtime_stack_id', 'target_kernel', 'prepare_only', 'detected_sensor',
+                                             'kernel', 'blocked', 'needs_reboot')}
+    actual = plan.get('actual', {})
+    data['host'] = {k: actual.get(k) for k in ('architecture', 'model', 'app', 'applications', 'runtime_override_names')}
+    data['runtime_pending'] = bool(plan.get('runtime_pending'))
+    return _digest(data)
 
 
 def _inspect(manifest, sensor, action, root, runner):
@@ -179,12 +260,12 @@ def _inspect(manifest, sensor, action, root, runner):
     return inspect_environment(manifest, sensor, action, root=root, runner=runner)
 
 
-def _run(runner, args, **kwargs):
+def _run(runner, args, include_stderr=False, **kwargs):
     result = runner([str(x) for x in args], **kwargs)
     if (result.get('returncode') != 0 or result.get('timed_out') or result.get('missing') or
             result.get('truncated') or result.get('cleanup_incomplete')):
         raise RuntimeError('Check failed: ' + ' '.join(str(x) for x in args) + ': ' + result.get('stderr', '')[-2000:])
-    return result.get('stdout', '')
+    return result.get('stdout', '') + ('\n' + result.get('stderr', '') if include_stderr else '')
 
 
 def _require_root(root, runner):
@@ -204,7 +285,7 @@ def _not_busy(runner):
         raise RuntimeError('Close camera applications before deployment')
 
 
-def _secure_dir(path, root):
+def _check_secure_dir(path, root):
     transaction._check_parents(path)
     if path.is_symlink():
         raise ValueError('Unsafe directory symlink: ' + str(path))
@@ -214,6 +295,10 @@ def _secure_dir(path, root):
                 st = ancestor.stat()
                 if not ancestor.is_dir() or st.st_uid != 0 or stat.S_IMODE(st.st_mode) & 0o022:
                     raise PermissionError('Unsafe directory ownership: ' + str(ancestor))
+
+
+def _secure_dir(path, root):
+    _check_secure_dir(path, root)
     path.mkdir(parents=True, exist_ok=True, mode=0o700)
 
 
@@ -233,6 +318,8 @@ def _lock(root):
             os.write(descriptor, b'0')
             os.lseek(descriptor, 0, os.SEEK_SET)
             msvcrt.locking(descriptor, msvcrt.LK_NBLCK, 1)
+        prior = update_state.marker(root)
+        update_state.write(root, **{**prior, 'lock':update_state.lock_identity(os.fstat(descriptor))})
         yield
     except BlockingIOError as exc:
         raise RuntimeError('Another ECM operation holds the lock') from exc
@@ -240,7 +327,7 @@ def _lock(root):
         os.close(descriptor)
 
 
-def _fdt_frequency(path):
+def _fdt_frequency(path, profile=None):
     data = Path(path).read_bytes()
     if len(data) < 40:
         raise ValueError('Truncated DTBO')
@@ -250,6 +337,7 @@ def _fdt_frequency(path):
     if magic != 0xd00dfeed or total > len(data) or end > total or strings + header[8] > total:
         raise ValueError('Invalid DTBO header')
     result, cursor = [], start
+    nodes, compatible = [], []
     while cursor + 4 <= end:
         token = struct.unpack_from('>I', data, cursor)[0]
         cursor += 4
@@ -257,7 +345,12 @@ def _fdt_frequency(path):
             stop = data.find(b'\0', cursor, end)
             if stop < 0:
                 raise ValueError('Invalid DTBO node')
+            nodes.append(data[cursor:stop])
             cursor = (stop + 4) & ~3
+        elif token == 2:
+            if not nodes:
+                raise ValueError('Unbalanced DTBO path')
+            nodes.pop()
         elif token == 3:
             if cursor + 8 > end:
                 raise ValueError('Truncated DTBO property')
@@ -267,19 +360,82 @@ def _fdt_frequency(path):
             namestop = data.find(b'\0', namepos, strings + header[8])
             if nameoff >= header[8] or namestop < 0 or cursor + length > end:
                 raise ValueError('Invalid DTBO property bounds')
+            if profile and nodes and data[namepos:namestop] == b'compatible' and b'__overlay__' in nodes:
+                compatible.append((nodes[-1], data[cursor:cursor+length]))
             if data[namepos:namestop] == b'link-frequencies':
                 if length == 0 or length % 8:
                     raise ValueError('Invalid link frequency size')
                 result.extend(struct.unpack('>' + 'Q' * (length // 8), data[cursor:cursor + length]))
             cursor = (cursor + length + 3) & ~3
         elif token == 9:
+            if profile and profile.get('of_compatible'):
+                node = {'gc2093':b'gc2093@37','imx675':b'imx675@1a'}[profile['sensor']]
+                if compatible != [(node, profile['of_compatible'].encode() + b'\0')]:
+                    raise RuntimeError('Overlay sensor node or compatible differs from the target')
             return result
         elif token not in (2, 4):
             raise ValueError('Invalid DTBO token')
     raise ValueError('DTBO end token missing')
 
 
-def _module_precheck(bundle, profile, root, runner):
+def _aliases(profile, root):
+    sensor = profile['sensor']
+    compatible = profile.get('of_compatible') or {'imx675':'sony,imx675','gc2093':'galaxycore,gc2093'}[sensor]
+    aliases = {'of:N' + sensor + 'T(null)C' + compatible}
+    for p in common.mapped(root, '/sys/bus/i2c/devices').glob('*/modalias'):
+        value = common.read_text(p)
+        if value.startswith('of:') and compatible in value.split('C')[1:]:
+            aliases.add(value)
+    return sorted(aliases)
+
+
+def _claims(pattern, aliases):
+    if not pattern.startswith(('of:', '*', '?', '[', 'o*', 'o?', 'o[', 'of*', 'of?', 'of[')):
+        return False
+    return any(fnmatchcase(alias, pattern) or fnmatchcase(alias.replace('-', '_'), pattern)
+               for alias in aliases)
+
+
+# Pi Bookworm indexes two universal OF aliases for a platform-only UIO
+# device. Never exempt another module, kernel, option or alternate path.
+UIO = 'uio_pdrv_genirq'
+UIO_FILES = {
+    'uio': 'f5b678501dfb874e6001294c2e8e02f9dc6f0030ea66dd083cb7079dc4f7dc60',
+    UIO: '649aa09f9bb2080adc10aec6a047f943abaea90690ee27c612c34abaa6fa7664',
+}
+
+
+def _platform_uio(profile, root):
+    if profile['kernel'] != '6.12.25+rpt-rpi-2712':
+        return []
+    if 'uio_pdrv_genirq.' in common.read_text(common.mapped(root,'/proc/cmdline')).replace('-','_'):
+        return []
+    directory = common.mapped(root, '/lib/modules/' + profile['kernel'] + '/kernel/drivers/uio')
+    paths = []
+    for name,digest in UIO_FILES.items():
+        f = directory / (name + '.ko.xz')
+        if f.is_symlink() or not f.is_file() or common.sha256(f) != digest:
+            return []
+        paths.append(f.resolve())
+    return paths
+
+
+def _alias_conflict(parts, name, aliases, uio):
+    if len(parts)!=3 or parts[0]!='alias' or parts[2]==name:
+        return False
+    if uio and parts[2]==UIO and parts[1] in ('of:N*T*','of:N*T*C*'):
+        return False
+    return _claims(parts[1],aliases)
+
+
+def sony_conflict(root,kernel):
+    aliases = ['of:Nimx675T(null)Csony,imx675']
+    text = common.read_text(common.mapped(root, '/lib/modules/' + kernel + '/modules.alias'))
+    return any(_alias_conflict(line.split(),'imx675',aliases,False)
+               for line in text.splitlines() if 'sony_starvis2' in line.replace('-','_'))
+
+
+def _module_precheck(bundle, profile, root, runner, *, prepare_only=False):
     module = next(e for e in profile['files'] if e['target'].endswith('.ko.xz'))
     source = Path(bundle) / module['source']
     version = profile.get('module_version')
@@ -295,25 +451,40 @@ def _module_precheck(bundle, profile, root, runner):
         if (actual.split()[0] if field == 'vermagic' and actual else actual) != expected:
             raise RuntimeError('Candidate module ' + field + ' differs from manifest')
     dtbo = next(e for e in profile['files'] if e['target'].endswith('.dtbo'))
-    if _fdt_frequency(Path(bundle) / dtbo['source']) != [profile['link_frequency_hz']]:
+    aliases = _aliases(profile, root)
+    if profile.get('of_compatible'):
+        of = 'of:N*T*C' + profile['of_compatible']
+        tables = _run(runner, ['modinfo', '-F', 'alias', source]).splitlines()
+        if set(tables) != {of, of + 'C*'} or not all(any(_claims(t, [a]) for t in tables) for a in aliases):
+            raise RuntimeError('Candidate module OF aliases differ from the target compatible')
+    if _fdt_frequency(Path(bundle) / dtbo['source'], profile) != [profile['link_frequency_hz']]:
         raise RuntimeError('DTBO frequency differs from validated profile')
+    if prepare_only:
+        return
     name = profile['module_name']
     modules = common.mapped(root, '/lib/modules/' + profile['kernel'])
     if any(line.rsplit('/', 1)[-1] == name + '.ko' for line in common.read_text(modules / 'modules.builtin').splitlines()):
         raise RuntimeError('Sensor driver is built into the kernel')
+    uio = _platform_uio(profile,root)
+    protected = {name, *UIO_FILES} if uio else {name}
     for line in common.read_text(modules / 'modules.alias').splitlines():
         parts = line.split()
-        if len(parts) == 3 and name in parts[1] and parts[2] != name:
+        if _alias_conflict(parts, name, aliases, uio):
             raise RuntimeError('Another module claims the same sensor alias: ' + line)
     # modprobe -c includes every kernel alias and commonly exceeds the bounded
     # runner's retained output. Inspect the entire stream, retaining our sensor
     # lines only; a truncated/incomplete stream still fails closed.
-    config = _run(runner, ['modprobe', '-c'], stdout_filter=lambda line: name in line)
+    def relevant(line):
+        fields = line.split()
+        if len(fields) == 3 and fields[0] == 'alias':
+            return _claims(fields[1], aliases)
+        return len(fields) >= 2 and fields[1].replace('-', '_') in protected
+    config = _run(runner, ['modprobe', '-c'], stdout_filter=relevant)
     for line in config.splitlines():
         parts = line.split()
-        if len(parts) > 1 and parts[0] in {'install', 'blacklist', 'softdep', 'options'} and parts[1] == name:
+        if len(parts) > 1 and parts[0] in {'install', 'blacklist', 'softdep', 'options'} and parts[1].replace('-', '_') in protected:
             raise RuntimeError('Existing modprobe rule requires review: ' + line)
-        if len(parts) == 3 and parts[0] == 'alias' and name in parts[1] and parts[2] != name:
+        if _alias_conflict(parts, name, aliases, uio):
             raise RuntimeError('Existing alias selects another driver: ' + line)
     boot = common.mapped(root, '/boot/firmware')
     config_plan = transaction.plan_config(boot / 'config.txt', profile['overlay_name'])
@@ -340,52 +511,53 @@ def _clean_env():
     return {k: v for k, v in os.environ.items() if not k.startswith(('LD_', 'LIBCAMERA_'))}
 
 
-def _app(snapshot, root):
-    actual = snapshot.get('actual', {})
-    value = actual.get('app')
-    if isinstance(value, dict):
-        value = value.get('path')
-    if not isinstance(value, str) or not value.startswith('/'):
-        raise RuntimeError('No verified camera application path in environment report')
-    return common.mapped(root, value)
-
-
 def _runtime_check(manifest, snapshot, root, runner, stage=None):
-    app = _app(snapshot, root)
+    if manifest.get('runtime', {}).get('host_files'):
+        from .runtime_selection import check_host
+        result = check_host(manifest['runtime'], root, runner)
+        if not result['ready']:
+            raise RuntimeError(result['reason'])
+        return result
+    selected = reported_applications(snapshot)
+    if not all(selected.values()):
+        raise RuntimeError('No complete camera application pair found; install rpicam-apps before deployment')
+    app, still = (common.mapped(root, selected[role]) for role in ('hello', 'still'))
     env = _clean_env()
-    libdir = (Path(stage) / 'usr/local/lib/aarch64-linux-gnu') if stage else common.mapped(root, '/usr/local/lib/aarch64-linux-gnu')
+    paths = runtime_paths(manifest['runtime'])
+    libdir = common.mapped(stage or root, paths['libdir'])
     if stage:
         env['LD_LIBRARY_PATH'] = str(libdir)
-        env['LIBCAMERA_IPA_MODULE_PATH'] = str(libdir / 'libcamera/ipa')
-        env['LIBCAMERA_IPA_PROXY_PATH'] = str(Path(stage) / 'usr/local/libexec/libcamera')
+        env['LIBCAMERA_IPA_MODULE_PATH'] = str(common.mapped(stage, paths['ipa_dir']))
+        env['LIBCAMERA_IPA_PROXY_PATH'] = str(common.mapped(stage, paths['proxy_dir']))
+        env['LIBCAMERA_IPA_CONFIG_PATH'] = str(common.mapped(stage, paths['prefix'] + '/share/libcamera/ipa'))
     for entry in manifest['runtime']['files']:
         target = entry['target']
-        # A signature such as ipa_rpi_pisp.so.sign is opaque data, not an ELF.
-        # Its hash is still verified with the complete manifest and stage.
         elf_candidate = re.search(r'\.so(?:\.\d+)*$', target) or target.endswith('/raspberrypi_ipa_proxy')
         if 'source' in entry and elf_candidate:
-            path = common.mapped(stage or root, target)
-            output = _run(runner, ['ldd', path], env=env)
-            if 'not found' in output:
-                raise RuntimeError('Runtime dependencies missing: ' + target)
-    output = _run(runner, ['ldd', app], env=env)
+            output = _run(runner, ['ldd', '-r', common.mapped(stage or root, target)], env=env, include_stderr=True)
+            if 'not found' in output or 'undefined symbol:' in output:
+                raise RuntimeError('Runtime dependencies or ABI invalid: ' + target)
     soname = manifest['runtime'].get('app_soname', 'libcamera.so.0.5')
-    for name in (soname, soname.replace('libcamera.so', 'libcamera-base.so', 1)):
-        expected = next((entry for entry in manifest['runtime']['files']
-                         if entry['target'] == '/usr/local/lib/aarch64-linux-gnu/' + name), None)
-        match = re.search(r'^\s*' + re.escape(name) + r'\s+=>\s+(\S+)', output, re.M)
-        if expected is None or not match:
-            raise RuntimeError('Camera app does not resolve the selected runtime library: ' + name)
-        actual_path = Path(match.group(1))
-        expected_path = common.mapped(stage or root, expected['target'])
-        # Both libraries must resolve to their declared payload (including the
-        # symlink chain), not merely any matching SONAME inside /usr/local.
-        if (actual_path.resolve() != expected_path.resolve() or not actual_path.is_file() or
-                common.sha256(actual_path) != expected['sha256']):
-            raise RuntimeError('Camera app runtime library identity differs: ' + name)
-    if 'not found' in output:
-        raise RuntimeError('Camera app dependencies missing')
-    _run(runner, [app, '--version'], env=env)
+    checked = []
+    for executable in (app, still):
+        output = _run(runner, ['ldd', '-r', executable], env=env, include_stderr=True)
+        for name in (soname, soname.replace('libcamera.so', 'libcamera-base.so', 1)):
+            expected = next((entry for entry in manifest['runtime']['files']
+                             if entry['target'] == paths['libdir'] + '/' + name), None)
+            match = re.search(r'^\s*' + re.escape(name) + r'\s+=>\s+(\S+)', output, re.M)
+            if expected is None or not match:
+                raise RuntimeError('Camera app does not resolve the selected runtime library: ' + str(executable) + ': ' + name)
+            actual_path = Path(match.group(1))
+            expected_path = common.mapped(stage or root, expected['target'])
+            if (actual_path.resolve() != expected_path.resolve() or not actual_path.is_file() or
+                    common.sha256(actual_path) != expected['sha256']):
+                raise RuntimeError('Camera app runtime library identity differs: ' + name + ' (' + str(executable) + ')')
+        if 'not found' in output or 'undefined symbol:' in output:
+            raise RuntimeError('Camera app dependencies or ABI invalid: ' + str(executable))
+        _run(runner, [executable, '--version'], env=env)
+        checked.append(str(executable))
+    return {'applications': checked, 'soname': soname, 'dependencies_and_resolution': 'passed',
+            'capture': 'not_performed'}
 
 
 @contextmanager
@@ -423,14 +595,23 @@ def _module_postcheck(profile, root, runner):
     selected = [Path(line.split()[1]).resolve() for line in output.splitlines() if line.startswith('insmod ') and len(line.split()) >= 2]
     if expected.resolve() not in selected:
         raise RuntimeError('modprobe dry-run did not select the Transcend module')
-    devices = common.mapped(root, '/sys/bus/i2c/devices')
-    if devices.exists():
-        for alias_path in devices.glob('*/modalias'):
-            alias = common.read_text(alias_path)
-            if profile['sensor'] in alias:
-                result = _run(runner, ['modprobe', '--show-depends', '--set-version', profile['kernel'], alias])
-                if str(expected) not in result and str(expected.resolve()) not in result:
-                    raise RuntimeError('Device modalias does not select the approved module')
+    uio = _platform_uio(profile,root)
+    for alias in _aliases(profile, root):
+        if profile.get('of_compatible'):
+            names = _run(runner, ['modprobe', '--resolve-alias', '--set-version', profile['kernel'], alias]).split()
+            if set(names) - ({UIO} if uio else set()) != {profile['module_name']}:
+                raise RuntimeError('The target modalias must resolve only to ' + profile['module_name'] + ': ' + alias)
+        result = _run(runner, ['modprobe', '--show-depends', '--set-version', profile['kernel'], alias])
+        paths = [Path(line.split()[1]).resolve() for line in result.splitlines()
+                 if line.startswith('insmod ') and len(line.split()) >= 2]
+        if uio:
+            for line in result.splitlines():
+                words = line.split()
+                if words and (words[0]=='install' or (len(words)>2 and Path(words[1]).resolve() in uio)):
+                    raise RuntimeError('Unexpected module command or UIO parameter')
+            paths = [p for p in paths if p not in uio]
+        if paths != selected or expected.resolve() not in paths:
+            raise RuntimeError('Device modalias does not select the approved module: ' + alias)
 
 
 def _transaction_entries(plan, root):
@@ -448,10 +629,34 @@ def _receipt_files(bundle, manifest, sensor, plan, root):
         for entry in entries:
             if _matches(entry, root):
                 result.append({k: v for k, v in dict(entry, component=component, status='installed' if entry['target'] in changed else 'retained').items() if k != 'source'})
+    verified = plan['actual'].get('host_runtime', {}).get('verified_files', manifest['runtime'].get('host_files', {}))
+    for target, digest in verified.items():
+        if plan.get('runtime_pending'):
+            continue
+        result.append({'target': target, 'sha256': digest, 'component': 'host-runtime', 'status': 'retained'})
     for entry in plan['entries']:
         if 'content' in entry:
             result.append({'target': entry['target'], 'sha256': hashlib.sha256(entry['content'].encode()).hexdigest(), 'component': entry['component'], 'status': 'installed'})
     return result
+
+
+def _restore_private_state(root, metadata, operation, backup_id):
+    if metadata['plan'].get('prepare_only'):
+        return
+    state = common.mapped(root, STATE)
+    if 'previous_state' not in metadata:
+        common.atomic_json(state, {'schema_version': 1, 'status': 'restored_source_unknown',
+                                   'operation_id': operation, 'backup_id': backup_id, 'files': []})
+        return
+    previous = metadata['previous_state']
+    if previous is None:
+        state.unlink(missing_ok=True)
+        transaction._sync_directory(state.parent)
+        return
+    if not isinstance(previous, str) or not isinstance(json.loads(previous), dict):
+        raise ValueError('Invalid previous Manager state in backup')
+    transaction._atomic(state, previous.encode('utf-8'), metadata={
+        'mode': 0o600, 'uid': os.geteuid(), 'gid': os.getegid()})
 
 
 def apply_plan(bundle, manifest, plan, root=Path('/'), *, runner=common.run):
@@ -459,31 +664,56 @@ def apply_plan(bundle, manifest, plan, root=Path('/'), *, runner=common.run):
     _require_root(root, runner)
     root = root.resolve()
     with _lock(root):
-        fresh_manifest = manifests.load_manifest(bundle, verify=True)
+        if not isinstance(manifest, SelectedManifest):
+            manifest = select_target(manifest, plan.get('kernel'))
+        catalog = manifests.load_manifest(bundle, verify=not bool(manifest.get('manager')))
+        selection = plan.get('selection') or {}
+        if selection.get('package_target'):
+            fresh_manifest = package_view(catalog, selection['target_kernel'], selection['choice'], plan['sensor'])
+        else:
+            fresh_manifest = select_target(catalog, plan.get('kernel'), selection.get('choice'))
+        if catalog.get('manager'):
+            manifests.verify_choice(bundle, fresh_manifest, plan['sensor'])
         if _digest(fresh_manifest) != _digest(manifest):
             raise RuntimeError('Manifest changed; generate a new plan')
         snapshot = _inspect(manifest, plan['sensor'], plan['action'], root, runner)
-        fresh = make_plan(bundle, manifest, plan['sensor'], plan['action'], snapshot, root)
+        fresh = make_plan(bundle, manifest, plan['sensor'], plan['action'], snapshot, root, runner=runner)
         if fresh['blocked']:
             raise RuntimeError('Preflight is blocked: ' + ', '.join(x['code'] for x in fresh['findings'] if x['severity'] == 'BLOCK'))
         if fresh['fingerprint'] != plan.get('fingerprint') or _fingerprint(plan) != plan.get('fingerprint'):
             raise RuntimeError('Environment or plan changed; review a fresh plan')
         plan = fresh
+        prior = update_state.marker(root)
+        pending = prior.get('status') == 'incomplete'
+        choice = (plan.get('selection') or {}).get('choice')
+        if pending and (prior.get('action'),prior.get('kernel'),prior.get('choice'),prior.get('manifest'),prior.get('sensor')) != (
+                plan['action'],plan['kernel'],choice,plan['manifest_sha256'],plan['sensor']):
+            raise RuntimeError('Review the originally selected update or restore its backup first.')
+        if pending and (prior.get('edition') != 'general' or
+                        prior.get('target_kernel', prior.get('kernel')) != selection.get('target_kernel', plan['kernel'])):
+            raise RuntimeError('Target package differs from interrupted update.')
+        resume_backup = prior.get('backup') if pending else None
+        progress = dict(lock=prior['lock'], edition='general', sensor=plan['sensor'], action=plan['action'], kernel=plan['kernel'], choice=choice,
+                        target_kernel=selection.get('target_kernel', plan['kernel']),
+                        manifest=plan['manifest_sha256'], status='incomplete', backup=resume_backup)
         profile = manifest['profiles'][plan['sensor']]
         if plan['action'] in {'install', 'switch'}:
-            _module_precheck(bundle, profile, root, runner)
-        if any(x['component'] == 'runtime' for x in plan['entries']):
+            _module_precheck(bundle, profile, root, runner, prepare_only=bool(plan.get('prepare_only')))
+        if plan.get('runtime_pending'):
+            pass  # Preparation never activates unverified libraries.
+        elif any(x['component'] == 'runtime' for x in plan['entries']):
             with _staged_runtime(bundle, manifest) as stage:
                 _runtime_check(manifest, snapshot, root, runner, stage)
         else:
             _runtime_check(manifest, snapshot, root, runner)
-        _not_busy(runner)
+        if not plan.get('prepare_only'):
+            _not_busy(runner)
         receipts = common.mapped(root, RECEIPTS)
         _secure_dir(receipts, root)
         operation = common.utc_now().replace(':', '').replace('+', '_') + '-' + uuid.uuid4().hex[:8]
         receipt = {'schema_version': 1, 'operation_id': operation, 'release_id': manifest['release_id'],
                    'sensor': plan['sensor'], 'action': plan['action'], 'kernel': plan['kernel'],
-                   'runtime_stack_id': manifest['runtime']['stack_id'], 'timestamp': common.utc_now(),
+                   'runtime_stack_id': manifest['runtime']['stack_id'], 'selection': manifest.get('selection'), 'timestamp': common.utc_now(),
                    'status': 'started', 'needs_reboot': plan['needs_reboot'],
                    'boot': {'overlay_name': profile.get('overlay_name'), 'needs_reboot': plan['needs_reboot']},
                    'loaded_verification': 'pending' if plan['needs_reboot'] else 'not_performed',
@@ -496,30 +726,56 @@ def apply_plan(bundle, manifest, plan, root=Path('/'), *, runner=common.run):
             raise RuntimeError('Unexpected state symlink')
         previous_state = common.mapped(root, STATE).read_bytes() if common.mapped(root, STATE).is_file() else None
         if previous_state is not None:
-            json.loads(previous_state)
+            if not isinstance(json.loads(previous_state), dict):
+                raise ValueError('Invalid previous Manager state; inspect the installation record')
         try:
-            if plan['entries']:
+            state_written = False
+            update_state.write(root, **progress)
+            original_plan = plan
+            original_dir = None
+            if resume_backup:
+                if not re.fullmatch(r'[A-Za-z0-9_+-]+',resume_backup):
+                    raise ValueError('Invalid recovery backup ID')
+                original_dir = common.mapped(root, BACKUPS) / resume_backup
+                original_record = transaction.restore_backup(original_dir, allowed_roots=_allowed(root), validate_only=True)
+                original_plan = original_record['metadata']['plan']
+            if plan['entries'] or resume_backup:
                 def backed_up(value):
                     nonlocal backup
                     backup = value
+                    progress['backup'] = Path(value).name
+                    update_state.write(root, **progress)
                     receipt.update(backup_id=Path(value).name, status='applying')
                     common.atomic_json(receipt_path, receipt)
                 backup = transaction.apply_files(_transaction_entries(plan, root), common.mapped(root, BACKUPS),
                          {'operation_id': operation, 'kernel': plan['kernel'], 'action': plan['action'],
                           'architecture': snapshot['actual'].get('architecture'), 'plan': plan,
                           'previous_state': previous_state.decode() if previous_state is not None else None},
-                         allowed_roots=_allowed(root), on_prepared=backed_up)
+                         allowed_roots=_allowed(root), on_prepared=backed_up, resume_from=original_dir)
                 receipt['backup_id'] = Path(backup).name
-            _refresh(plan, root, runner)
-            if not all(_matches(e, root) for e in plan['entries']):
-                raise RuntimeError('Installed file checksum postcheck failed')
-            if plan['action'] in {'install', 'switch'}:
+            _refresh(original_plan, root, runner)
+            for entry in plan['entries']:
+                if not _matches(entry, root):
+                    raise RuntimeError('Installed file checksum postcheck failed: ' + entry['target'])
+            if not plan.get('prepare_only') and plan['action'] in {'install', 'switch'}:
                 _module_postcheck(profile, root, runner)
-            _runtime_check(manifest, snapshot, root, runner)
+            receipt['runtime_validation'] = ({'ready': False, 'reason': plan['runtime_pending']}
+                                             if plan.get('runtime_pending') else _runtime_check(manifest, snapshot, root, runner))
+            receipt.update(target_kernel=selection.get('target_kernel', plan['kernel']), current_sensor=plan.get('detected_sensor'),
+                           prepare_only=bool(plan.get('prepare_only')))
             receipt['files'] = _receipt_files(bundle, manifest, plan['sensor'], plan, root)
             receipt['status'] = 'deployed_pending_reboot' if plan['needs_reboot'] else 'runtime_updated' if plan['action'] == 'runtime' else 'verified_unchanged'
+            if plan.get('prepare_only'):
+                receipt.update(status='files_prepared', files=[{'target': e['target'], 'component': 'prepared'} for e in plan['before_files']],
+                               boot={'changed': False}, loaded_verification='not_activated')
+            receipt['resumed_original_backup'] = bool(resume_backup)
+            if resume_backup:
+                receipt['original_changes'] = original_plan['changes']
             common.atomic_json(receipt_path, receipt)
-            common.atomic_json(common.mapped(root, STATE), receipt)
+            if not plan.get('prepare_only'):
+                common.atomic_json(common.mapped(root, STATE), receipt)
+                state_written = True
+            update_state.write(root, lock=prior['lock'],status='complete')
             return receipt
         except BaseException as exc:
             receipt['status'] = 'failed'
@@ -529,12 +785,17 @@ def apply_plan(bundle, manifest, plan, root=Path('/'), *, runner=common.run):
                 receipt['backup_id'] = Path(backup).name
             if backup:
                 try:
-                    transaction.restore_backup(backup, allowed_roots=_allowed(root))
-                    _refresh(plan, root, runner)
+                    original = transaction.restore_backup(backup, allowed_roots=_allowed(root))
+                    _refresh(original_plan, root, runner)
+                    _restore_private_state(root, original['metadata'], operation, receipt['backup_id'])
+                    update_state.write(root, lock=prior['lock'],status='restored')
                     receipt['rollback'] = 'files_restored_and_caches_refreshed'
                 except BaseException as restore_error:
                     receipt['rollback'] = 'incomplete'
                     receipt['rollback_error'] = str(restore_error)
+            elif state_written:
+                _restore_private_state(root, {'plan': plan, 'previous_state': previous_state.decode() if previous_state is not None else None}, operation, None)
+                update_state.write(root, lock=prior['lock'], status='restored')
             common.atomic_json(receipt_path, receipt)
             raise RuntimeError('Deployment failed; receipt ' + operation + ': ' + str(exc)) from exc
 
@@ -546,6 +807,9 @@ def restore(backup_id, root=Path('/'), *, runner=common.run):
     _require_root(root, runner)
     root = root.resolve()
     with _lock(root):
+        prior = update_state.marker(root)
+        if prior.get('status') == 'incomplete' and prior.get('backup') not in (None,backup_id):
+            raise ValueError('Restore the original backup of the interrupted update first.')
         backup = common.mapped(root, BACKUPS) / backup_id
         transaction._secure(backup, _fixture(root))
         record_path = backup / 'manifest.json'
@@ -553,13 +817,21 @@ def restore(backup_id, root=Path('/'), *, runner=common.run):
         record = json.loads(record_path.read_text())
         metadata = record.get('metadata', {})
         plan = metadata.get('plan', {})
-        if not isinstance(plan, dict) or plan.get('action') not in ACTIONS:
+        if not isinstance(plan, dict) or plan.get('sensor') not in ('gc2093','imx675') or plan.get('action') not in ACTIONS:
             raise ValueError('Backup does not belong to this installer')
         current_kernel = _run(runner, ['uname', '-r']).strip()
         current_arch = _run(runner, ['uname', '-m']).strip()
-        if current_arch != metadata.get('architecture') or (plan['action'] != 'runtime' and current_kernel != metadata.get('kernel')):
+        passive = plan.get('prepare_only') is True
+        if passive:
+            selection = plan.get('selection') or {}
+            prefix = '/var/lib/transcend-ecm-prepared/{target_kernel}/{package_target}/{choice}/'.format(**selection)
+            if (not record.get('files') or any(not Path(f['target']).is_relative_to(common.mapped(root, prefix))
+                                                for f in record['files']) or
+                    any(e['component'] != 'prepared' for e in plan['entries'])):
+                raise ValueError('Invalid passive package backup')
+        if current_arch != metadata.get('architecture') or (not passive and plan['action'] != 'runtime' and current_kernel != metadata.get('kernel')):
             raise RuntimeError('Backup kernel or architecture differs from this environment')
-        busy = _run(runner, ['ps', '-eo', 'comm='])
+        busy = '' if passive else _run(runner, ['ps', '-eo', 'comm='])
         if any(re.search(r'^(?:libcamera|rpicam)-(?:hello|still|vid|raw|jpeg)$', line.strip()) for line in busy.splitlines()):
             raise RuntimeError('Close camera applications before restore')
         # Never silently overwrite later/manual changes with an older backup.
@@ -583,16 +855,14 @@ def restore(backup_id, root=Path('/'), *, runner=common.run):
         receipt = {'schema_version': 1, 'operation_id': operation, 'action': 'restore', 'backup_id': backup_id,
                    'timestamp': common.utc_now(), 'status': 'restoring', 'needs_reboot': plan.get('needs_reboot', False)}
         common.atomic_json(receipt_path, receipt)
+        update_state.write(root, lock=prior['lock'],status='incomplete',edition='general',sensor=plan['sensor'],action='restore',backup=backup_id)
         try:
             transaction.restore_backup(backup, allowed_roots=_allowed(root))
             _refresh(plan, root, runner)
-            prior = metadata.get('previous_state')
-            if prior is not None:
-                common.atomic_json(common.mapped(root, STATE), json.loads(prior))
-            else:
-                common.atomic_json(common.mapped(root, STATE), {'schema_version': 1, 'status': 'restored_source_unknown', 'operation_id': operation, 'backup_id': backup_id, 'files': []})
+            _restore_private_state(root, metadata, operation, backup_id)
             receipt['status'] = 'restored_pending_reboot' if receipt['needs_reboot'] else 'restored'
             common.atomic_json(receipt_path, receipt)
+            update_state.write(root, lock=prior['lock'],status='restored')
             return receipt
         except BaseException as exc:
             receipt.update(status='restore_incomplete', error=str(exc))

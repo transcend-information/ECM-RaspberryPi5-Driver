@@ -1,0 +1,14 @@
+--- a/core/rpicam_app.cpp
++++ b/core/rpicam_app.cpp
+@@ -828,7 +828,10 @@
+ 
+ 	// An application might be holding a CompletedRequest, so queueRequest will get
+ 	// called to delete it later, but we need to know not to try and re-queue it.
+-	completed_requests_.clear();
++	{
++		std::lock_guard<std::mutex> lock(completed_requests_mutex_);
++		completed_requests_.clear();
++	}
+ 
+ 	msg_queue_.Clear();
+ 

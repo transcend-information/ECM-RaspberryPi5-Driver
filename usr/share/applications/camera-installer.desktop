@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Camera Installer Wizard
-Comment=Install or manage GC2093/IMX675 camera drivers
-Exec=/usr/bin/camera-wizard
-Icon=camera-installer
-Terminal=true
-Categories=Utility;System;

@@ -16,14 +16,15 @@ import time
 
 
 OVERLAYS = {"gc2093", "gc2093-396-test", "gc2093-396", "gc2093-660", "imx675",
-            "gc2093_transcend", "imx675_transcend"}
+            "gc2093_transcend", "imx675_transcend", "gc2093-ecm100-660", "gc2093-ecm100-linear4"}
 BEGIN = "# BEGIN Transcend ECM managed camera"
 END = "# END Transcend ECM managed camera"
 OLD_BEGIN = "# BEGIN camera-installer managed camera"
 OLD_END = "# END camera-installer managed camera"
 DEFAULT_ROOTS = ("/boot", "/lib/modules", "/usr/lib/modules", "/usr/local/lib",
                  "/usr/local/libexec", "/usr/local/share/libcamera",
-                 "/etc/depmod.d", "/etc/modprobe.d", "/var/lib/transcend-ecm")
+                 "/etc/depmod.d", "/etc/modprobe.d", "/etc/ld.so.conf.d", "/var/lib/transcend-ecm",
+                 "/var/lib/transcend-ecm-prepared")
 
 
 class TransactionError(RuntimeError):
@@ -118,6 +119,13 @@ def plan_config(config_path, overlay_name):
                 if name.rsplit("/", 1)[-1].lower().startswith(("gc2093", "imx675")):
                     if name not in OVERLAYS:
                         raise ValueError("Unknown sensor overlay at %s:%d: %s" % (path, number, name))
+                    external = {"gc2093-ecm100-660": "33522350d564c2d3ff003817d737adf7b76e4a5c9861f127f78448383ba0edd2",
+                                "gc2093-ecm100-linear4": "0e3fc0c96be8806314d82641bfcb32fc84c235efd308883ddb561bc9432ac024"}
+                    if name in external:
+                        dtbo = root / "overlays" / (name + ".dtbo")
+                        _check_parents(dtbo)
+                        if dtbo.is_symlink() or not dtbo.is_file() or hashlib.sha256(dtbo.read_bytes()).hexdigest() != external[name]:
+                            raise ValueError("External camera overlay identity unverified: " + str(dtbo))
                     tokens = [p.strip() for p in params.lstrip(",").split(",") if p.strip()]
                     for token in tokens:
                         raise ValueError("Camera overlay parameters require a validated profile at %s:%d: %s" %
@@ -257,7 +265,7 @@ def _atomic(path, data=None, link=None, metadata=None):
             temporary.unlink()
 
 
-def apply_files(entries, backup_root, metadata, *, allowed_roots=None, on_prepared=None):
+def apply_files(entries, backup_root, metadata, *, allowed_roots=None, on_prepared=None, resume_from=None):
     """Validate every input, back up every target, then replace each atomically.
 
     A caught deployment failure restores every original before it is re-raised.
@@ -295,7 +303,7 @@ def apply_files(entries, backup_root, metadata, *, allowed_roots=None, on_prepar
         if not isinstance(mode, int) or mode < 0 or mode > 0o777:
             raise ValueError("Unsafe deployment mode")
         prepared.append((target, data, link, mode))
-    if not prepared:
+    if not prepared and resume_from is None:
         raise ValueError("Empty transaction")
     base = _absolute(backup_root)
     _check_parents(base)
@@ -309,27 +317,54 @@ def apply_files(entries, backup_root, metadata, *, allowed_roots=None, on_prepar
                     raise PermissionError("Unsafe existing backup ancestor: " + str(parent))
     base.mkdir(parents=True, exist_ok=True, mode=0o700)
     _secure(base, fixture)
-    backup = Path(tempfile.mkdtemp(prefix=time.strftime("%Y%m%dT%H%M%S-"), dir=str(base)))
-    os.chmod(backup, 0o700)
-    manifest = {"schema": 1, "metadata": metadata, "status": "prepared", "files": []}
-    for index, (target, data, link, mode) in enumerate(prepared):
-        record = {"target": str(target), "new_sha256": _sha(data) if data is not None else None,
-                  "new_symlink": link}
-        if target.is_symlink():
-            oldlink = _link(os.readlink(target), target, roots)
-            record["original"] = {"kind": "symlink", "link": oldlink, **_metadata(target)}
-        elif target.exists():
-            oldmeta = _metadata(target)
-            oldbytes = target.read_bytes()
-            oldname = "%04d.original" % index
-            original = backup / oldname
-            _atomic(original, oldbytes,
-                    metadata={"mode": 0o600, "uid": os.getuid() if hasattr(os, "getuid") else 0,
-                              "gid": os.getgid() if hasattr(os, "getgid") else 0})
-            record["original"] = {"kind": "file", "backup": oldname, "sha256": _sha(oldbytes), **oldmeta}
-        else:
-            record["original"] = {"kind": "absent"}
-        manifest["files"].append(record)
+    if resume_from is not None:
+        backup = _absolute(resume_from)
+        if backup.parent != base:
+            raise ValueError("Backup is outside the ECM backup directory")
+        manifest = restore_backup(backup, allowed_roots=allowed_roots, validate_only=True)
+        remaining = {str(path):(data,link) for path,data,link,mode in prepared}
+        for record in manifest['files']:
+            path = Path(record['target'])
+            after = ('symlink',record['new_symlink']) if record.get('new_symlink') is not None else ('file',record['new_sha256'])
+            original = record['original']
+            before = (original['kind'],original.get('sha256') or original.get('link'))
+            if path.is_symlink():
+                current = ('symlink',os.readlink(path))
+            elif path.is_file():
+                current = ('file',_sha(path.read_bytes()))
+            else:
+                current = ('other' if path.exists() else 'absent',None)
+            if str(path) in remaining:
+                data,link = remaining.pop(str(path))
+                wanted = ('symlink',link) if link is not None else ('file',_sha(data))
+                if wanted != after or current not in (before,after):
+                    raise ValueError("Interrupted target changed independently: "+str(path))
+            elif current != after:
+                raise ValueError("Rechecked plan does not complete the original backup: "+str(path))
+        if remaining:
+            raise ValueError("Rechecked plan includes additional targets. Restore the original backup first.")
+    else:
+        backup = Path(tempfile.mkdtemp(prefix=time.strftime("%Y%m%dT%H%M%S-"), dir=str(base)))
+        os.chmod(backup, 0o700)
+        manifest = {"schema": 1, "metadata": metadata, "status": "prepared", "files": []}
+        for index, (target, data, link, mode) in enumerate(prepared):
+            record = {"target": str(target), "new_sha256": _sha(data) if data is not None else None,
+                      "new_symlink": link}
+            if target.is_symlink():
+                oldlink = _link(os.readlink(target), target, roots)
+                record["original"] = {"kind": "symlink", "link": oldlink, **_metadata(target)}
+            elif target.exists():
+                oldmeta = _metadata(target)
+                oldbytes = target.read_bytes()
+                oldname = "%04d.original" % index
+                original = backup / oldname
+                _atomic(original, oldbytes,
+                        metadata={"mode": 0o600, "uid": os.getuid() if hasattr(os, "getuid") else 0,
+                                  "gid": os.getgid() if hasattr(os, "getgid") else 0})
+                record["original"] = {"kind": "file", "backup": oldname, "sha256": _sha(oldbytes), **oldmeta}
+            else:
+                record["original"] = {"kind": "absent"}
+            manifest["files"].append(record)
     manifest_path = backup / "manifest.json"
 
     def save_manifest():
@@ -342,11 +377,14 @@ def apply_files(entries, backup_root, metadata, *, allowed_roots=None, on_prepar
         on_prepared(str(backup))
     try:
         for target, data, link, mode in prepared:
-            _target(str(target), roots, fixture)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            _atomic(target, data, link, {"mode": mode,
-                                       "uid": os.getuid() if fixture and hasattr(os, "getuid") else 0,
-                                       "gid": os.getgid() if fixture and hasattr(os, "getgid") else 0})
+            try:
+                _target(str(target), roots, fixture)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                _atomic(target, data, link, {"mode": mode,
+                                           "uid": os.getuid() if fixture and hasattr(os, "getuid") else 0,
+                                           "gid": os.getgid() if fixture and hasattr(os, "getgid") else 0})
+            except (OSError, ValueError) as exc:
+                raise RuntimeError("Cannot write " + str(target) + ": " + str(exc)) from exc
         manifest["status"] = "installed"
         save_manifest()
     except BaseException as failure:
@@ -355,11 +393,11 @@ def apply_files(entries, backup_root, metadata, *, allowed_roots=None, on_prepar
         except BaseException as restoration:
             raise TransactionError("Deployment failed (%s); rollback also failed (%s). Backup: %s" %
                                    (failure, restoration, backup), backup) from failure
-        raise TransactionError("Deployment failed; original files restored. Backup: " + str(backup), backup) from failure
+        raise TransactionError("Deployment failed: " + str(failure) + "; original files restored. Backup: " + str(backup), backup) from failure
     return str(backup)
 
 
-def restore_backup(backup_path, *, allowed_roots=None):
+def restore_backup(backup_path, *, allowed_roots=None, validate_only=False):
     """Validate all backup files before restoring; return the validated manifest.
 
     The returned metadata/files allow the coordinator to refresh the correct
@@ -407,6 +445,8 @@ def restore_backup(backup_path, *, allowed_roots=None):
             if original["mode"] > 0o7777:
                 raise ValueError("Invalid original mode")
         checked.append((target, original, data, link))
+    if validate_only:
+        return manifest
     for target, original, data, link in reversed(checked):
         _target(str(target), roots, fixture)
         if original["kind"] == "absent":

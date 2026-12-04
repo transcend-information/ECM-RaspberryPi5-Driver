@@ -1,14 +1,14 @@
 {
   "folders": [
     {
-      "name": "ECM install-package (Git)",
+      "name": "ECM Camera Manager | Raspberry Pi | ECM100 + ECM300",
       "path": "."
     }
   ],
   "settings": {
+    "git.enableSmartCommit": false,
     "files.exclude": {
       "**/__pycache__": true
-    },
-    "git.enableSmartCommit": false
+    }
   }
 }

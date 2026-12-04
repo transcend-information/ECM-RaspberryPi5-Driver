@@ -1,107 +1,24 @@
-Transcend | ECM For Raspberry Pi
-Quick Start Guide — 0.1.1 rc3
+ECM Camera Manager for Raspberry Pi | 0.2.0~rc5-8+2 (internal engineering candidate)
 
-Supported system: Raspberry Pi 5, aarch64, kernel 6.12.25+rpt-rpi-2712.
-Camera: ECM100 / GC2093; one camera at a time.
+Verify the adjacent .deb.sha256, install the local .deb, then run ecm-camera.
+[1] Install / Switch Camera lists ECM100 and ECM300. The detected camera describes this session. Select the intended product to review its automatic package. [9] lists that product's target kernels, drivers, overlays and libcamera builds. Select a number for Manual, [A] for Automatic, or [B]/Enter to keep the current selection. Only Y in Review applies changes.
+A different target kernel prepares files under /var/lib/transcend-ecm-prepared. Boot that kernel and rerun Install before activation. When changing cameras for the next boot, shut the Pi down before exchanging the camera. Check the result and Report ID in Home > Troubleshoot > Installation Logs.
+System 0.8 reuses a verified installation. ECM100 requires the dual-helper IPA, its GC2093 tuning and worker. ECM300 1.0.0 can use that same installation or the matching company IMX675-only signed IPA, worker and tuning. No system-0.8 runtime files are written by this candidate. Compatibility packages supply libraries, IPA and tuning; activation requires a compatible installed hello/still pair. An unverified runtime stays pending. Fix it and run Install again.
+[2] Preview uses the bound module. ECM100 linear4 offers 1080p60/30 and cropped 720p60/30. The company IMX675 1.0.0 profile offers full field (RAW 2608 x 1964, viewfinder 2592 x 1944), 2560 x 1440 and 1920 x 1080 at automatic frame rate. Driver documentation specifies up to 60 fps. Verify enumeration and capture on the actual sensor. Older IMX675 builds retain their own mode list or system default.
+[3] Troubleshoot provides environment checks, operation logs, backup restore and Sensor Info.
+CLI example: ecm-camera plan --sensor imx675 --target-kernel 6.18.60+rpt-rpi-2712 --runtime-choice imx675-1.0.0-system-08 --json
 
-1. Install and open the tool
-------------------------------
-Copy this file to the Raspberry Pi:
-  transcend-ecm-terminal_0.1.1~rc3-1_arm64.deb
+ECM300 engineering driver 1.0.1-sensorinfo1 is selectable in [9] for 6.18.60+rpt-rpi-2712 with either verified system 0.8 runtime. Auto keeps the existing release priority. Sensor Info reads the four attributes of the currently bound device. A valid 0x0000 is a MISMATCH. Missing or inconsistent probe evidence has no detected value.
+With this driver loaded, Pi mode00/01 request 2592 x 1944 output (2608 x 1964 RAW), mode02/03 request 2560 x 1440 and mode04/05 request 1920 x 1080. Each pair requests 60 and 30 FPS on the same sensor geometry. Enter selects mode00. The Bash integration uses its mode00 for bare rpicam-hello and -t 0. Explicit options take precedence. Check the operation receipt for negotiated RAW/output, app frame cadence, available V4L2 timing controls and release checks. Application cadence needs at least two seconds of consecutive frame messages. All six sustained rates and physical preview require Pi 5 and ECM300 validation.
 
-Open a terminal in the folder containing the file and run:
-  sudo apt install ./transcend-ecm-terminal_0.1.1~rc3-1_arm64.deb
+After you select ECM300 on 6.12.25+rpt-rpi-2712, Auto prefers 1.0.1-sensorinfo1-k612 only when the installed 0.5.2 stack and the supported rpicam-apps 1.7.0 preview library pass verification. [9] keeps both driver choices. For this exact stack, Manager and interactive Bash hello previews use a private library with synchronized request cleanup. It runs only in the preview process. Camera environment overrides and custom configuration files use the system library. Once loaded, modes 00 through 05 request full field, 1440p or 1080p at 60 or 30 FPS. Enter selects full field at 60 FPS. A new interactive Bash can use the same default with rpicam-hello or rpicam-hello -t 0. Explicit camera mode options take precedence. Check Sensor Info and the installation report after reboot.
 
-Enter your current user's password if requested. sudo does not display
-characters while you type the password. Press Enter when finished.
+On Bookworm the Manager recognizes the X/EGL window from rpicam-apps 1.7. The camera may remain enumerated by idle desktop media services after a preview closes. The Manager checks their process identity, original device handles and current camera graph before reporting release. Close active camera clients before retrying a busy preview.
+On 6.12.25+rpt-rpi-2712 with the ECM100 four-mode GC2093 r2 and compatibility libcamera 0.5.2, confirm Install as your desktop user. In a new interactive Bash, rpicam-hello and rpicam-hello -t 0 use Manager mode00 (1920 x 1080 RAW10 and preview at 60 FPS). Explicit sensor mode arguments go to rpicam-hello unchanged.
+The legacy libcamera-hello name uses the same default in a new interactive Bash when it resolves to the same executable as rpicam-hello. Explicit mode, camera queries and the original duration option are preserved.
 
-The .deb installs the tool only. It does not automatically deploy a camera
-stack or reboot the Pi.
-Open “ECM For Raspberry Pi” from the application menu, usually under
-Accessories / Utility. The category name depends on the desktop language.
-Alternatively, run this from a terminal on the Pi desktop:
-  ecm-camera --desktop
+On 6.12.25+rpt-rpi-2712, ECM100 r2 previews now use the same private request cleanup fix as ECM300 when the installed 0.5.2 files, hello executable and 1.7.0 library match. Explicit sensor modes retain their arguments. The driver, timing and system libraries are unchanged.
 
-The ECM window uses your existing font at 12 pt, without changing other
-terminal windows. If LXTerminal is unavailable, the tool uses the existing
-terminal and warns that the 12 pt size could not be applied.
-In an existing terminal or SSH session, use ecm-camera to open the menu.
+On 6.18.60+rpt-rpi-2712, after selecting ECM300, Auto prefers IMX675 1.0.2-ecm3001 only if the exact shared 0.8 stack is installed and verified. [9] retains the older sets. The new overlay uses transcend,ecm300-imx675. A competing module for the selected OF alias blocks activation. After reboot, before preview, the Manager checks the bound sensor's enabled CSI-2 metadata link. It corrects only the known idle 16384-to-3260 mismatch and verifies both receiver pads. Busy, unknown or unverifiable links must be checked before retrying.
 
-2. Language and menu reference
-------------------------------
-English is the default for new users. An explicitly saved language choice
-from an earlier version is retained.
-Select 9, then 1 for Traditional Chinese or 2 for English. After
-“Language preference saved.” appears, the choice applies to future launches.
-
-Type one number and press Enter at each step. “→” means a sequence of choices.
-
-  1  Install or switch camera
-     1  One-click camera installation / update
-     2  Switch installed camera
-
-  2  Preview / capture
-     1  Continuous preview (Ctrl+C to stop)
-     2  Preview for 5 seconds, then capture
-
-  3  Checks and maintenance
-     1  Check environment
-     2  Verify after reboot
-     3  Update camera software stack (libcamera)
-     4  Export diagnostics
-
-  9  Change language
-  0  Exit from the main menu; Back from a submenu
-
-3. Install a camera for the first time
-------------------------------
-1) Confirm the connected camera model. Power off and disconnect power before
-   changing the camera module.
-2) Open the tool and select 1 → 1.
-3) Select the target: 1 = ECM100 / GC2093.
-4) Wait for the environment check and read the operation plan. WARN items
-   are notices. A BLOCK item stops the affected operation; keep the message
-   and export diagnostics if assistance is needed.
-5) At “1 Start   0 Back”, enter 1. Enter your password if requested.
-   The tool backs up and deploys the required components, then reports the
-   result and backup ID.
-6) If a reboot is requested, press Enter to return, select 0 to exit and run:
-     sudo reboot
-   The tool does not reboot automatically. If the camera module needs to be
-   changed, shut down and disconnect power before changing it instead.
-7) After restarting, reopen the tool and select 3 → 2 (Verify after reboot).
-   Review the results, then press Enter to return to the main menu.
-   A successful verification still requires an actual image test.
-
-Use 1 → 2 to switch a camera whose stack is already installed, then follow
-the instructions for changing the module and rebooting.
-
-4. Preview and capture
-------------------------------
-Continuous preview: select 2 → 1 from the main menu.
-  Check that the image keeps updating and that colour and brightness are
-  acceptable. To stop, focus this terminal, press Ctrl+C, then press Enter
-  to return to the menu.
-
-Capture a photo: select 2 → 2.
-  A photo is saved after approximately 5 seconds of preview. The tool prints
-  the full filename when finished. Default folder: ~/Pictures/ECM
-  “~” means your home folder; open Pictures/ECM in the file manager.
-
-Close other camera applications before testing. SSH sessions without a
-desktop can capture a photo but cannot use this desktop preview. Photos
-remain on the Pi. Application success does not confirm image quality.
-
-5. Get help
-------------------------------
-Select 3 → 1 to check the environment again. A complete check may request
-your password; it does not change camera configuration.
-Select 3 → 4 to export diagnostics. The tool prints the Diagnostics ZIP path.
-Default folder: ~/ECM-Reports
-
-Send the ZIP to support with the camera model, steps taken and error details.
-A partial collection means some information was unavailable; the ZIP can
-still be used for analysis. Reports are not uploaded automatically and do
-not automatically include photos. Attach a test photo separately if needed.
-Keep the backups. Ask support for help with restoration instead of deleting
-or overwriting backup files.
+Installation Logs retain failures separately from ordinary reports. Each group holds up to 20 reports and 20 MiB. Open a report by number or ID. Save diagnostics before older records in the same group rotate.

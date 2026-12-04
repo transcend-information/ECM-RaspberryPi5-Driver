@@ -1,11 +1,13 @@
 Package: transcend-ecm-terminal
-Version: 0.1.1~rc3-1
+Version: 0.2.0~rc5-8+2
+Conflicts: transcend-ecm100-partner
+Replaces: transcend-ecm100-partner
 Section: utils
 Priority: optional
 Architecture: arm64
 Maintainer: Transcend ECM Engineering <ecm-package@example.invalid>
 Depends: bash, python3 (>= 3.9), sudo, kmod, libc-bin, coreutils, procps, util-linux, initramfs-tools-core
-Recommends: v4l-utils
+Recommends: v4l-utils, psmisc
 Suggests: x-terminal-emulator
 Description: ECM camera installation and diagnostics for Raspberry Pi
  Terminal menu for inspecting the system, deploying supplied precompiled

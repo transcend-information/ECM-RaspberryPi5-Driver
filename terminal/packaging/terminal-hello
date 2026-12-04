@@ -1,0 +1,9 @@
+#!/usr/bin/python3
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ecm.terminal_preview import launch
+
+launch(sys.argv[1], sys.argv[2:])

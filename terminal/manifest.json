@@ -1,6 +1,1286 @@
 {
   "schema_version": 1,
-  "release_id": "ecm-terminal-0.1.1-rc3",
+  "release_id": "ecm-terminal-0.2.0-rc5-8+2",
+  "manager": {
+    "linear4": {
+      "6.18.60+rpt-rpi-2712": {
+        "product": "ECM100",
+        "sensor": "gc2093",
+        "kernel": "6.18.60+rpt-rpi-2712",
+        "architecture": "aarch64",
+        "debian_architecture": "arm64",
+        "overlay_name": "gc2093_transcend",
+        "module_name": "gc2093",
+        "module_version": "ecm100-linear4.20261126.2",
+        "module_srcversion": "B2F32218FD06B1E24710D2D",
+        "vermagic": "6.18.60+rpt-rpi-2712 SMP preempt mod_unload modversions aarch64",
+        "chip_id": "0x2093",
+        "port": "CAM1 / CSI1",
+        "lanes": 2,
+        "link_frequency_hz": 660000000,
+        "compatible": "galaxycore,gc2093",
+        "sensor_hdr": false,
+        "modes": [
+          {
+            "id": 0,
+            "width": 1920,
+            "height": 1080,
+            "fps": 60,
+            "bayer": "RGGB10",
+            "full_field_crop": [
+              0,
+              0,
+              1920,
+              1080
+            ]
+          },
+          {
+            "id": 1,
+            "width": 1920,
+            "height": 1080,
+            "fps": 30,
+            "bayer": "RGGB10",
+            "full_field_crop": [
+              0,
+              0,
+              1920,
+              1080
+            ]
+          },
+          {
+            "id": 2,
+            "width": 1280,
+            "height": 720,
+            "fps": 60,
+            "bayer": "RGGB10",
+            "full_field_crop": [
+              320,
+              180,
+              1280,
+              720
+            ]
+          },
+          {
+            "id": 3,
+            "width": 1280,
+            "height": 720,
+            "fps": 30,
+            "bayer": "RGGB10",
+            "full_field_crop": [
+              320,
+              180,
+              1280,
+              720
+            ]
+          }
+        ],
+        "files": [
+          {
+            "source": "payload/linear4/6.18.60+rpt-rpi-2712/gc2093.ko.xz",
+            "target": "/lib/modules/6.18.60+rpt-rpi-2712/updates/transcend/gc2093.ko.xz",
+            "mode": 420,
+            "sha256": "180fb068526bc5e12de2c9792ba70cd5308a83f749fa353a7205159820fd4398",
+            "bytes": 9268
+          },
+          {
+            "source": "payload/linear4/6.18.60+rpt-rpi-2712/gc2093_transcend.dtbo",
+            "target": "/boot/firmware/overlays/gc2093_transcend.dtbo",
+            "mode": 420,
+            "sha256": "0e3fc0c96be8806314d82641bfcb32fc84c235efd308883ddb561bc9432ac024",
+            "bytes": 3693
+          }
+        ],
+        "uncompressed_sha256": "c42065cef058f5bf3104951fac979db07727b781d3920977e98a418cdfc5dfaa",
+        "uncompressed_size": 37696,
+        "available": true,
+        "hardware_validated": false,
+        "terminal_validated": false,
+        "mode": "Four linear RAW10 modes",
+        "of_compatible": "galaxycore,gc2093"
+      },
+      "6.12.25+rpt-rpi-2712": {
+        "product": "ECM100",
+        "sensor": "gc2093",
+        "kernel": "6.12.25+rpt-rpi-2712",
+        "architecture": "aarch64",
+        "debian_architecture": "arm64",
+        "overlay_name": "gc2093_transcend",
+        "module_name": "gc2093",
+        "module_version": "ecm100-linear4.20261126.2",
+        "module_srcversion": "613CF736EB5817C203F50A8",
+        "vermagic": "6.12.25+rpt-rpi-2712 SMP preempt mod_unload modversions aarch64",
+        "chip_id": "0x2093",
+        "port": "CAM1 / CSI1",
+        "lanes": 2,
+        "link_frequency_hz": 660000000,
+        "compatible": "galaxycore,gc2093",
+        "sensor_hdr": false,
+        "modes": [
+          {
+            "id": 0,
+            "width": 1920,
+            "height": 1080,
+            "fps": 60,
+            "bayer": "RGGB10",
+            "full_field_crop": [
+              0,
+              0,
+              1920,
+              1080
+            ]
+          },
+          {
+            "id": 1,
+            "width": 1920,
+            "height": 1080,
+            "fps": 30,
+            "bayer": "RGGB10",
+            "full_field_crop": [
+              0,
+              0,
+              1920,
+              1080
+            ]
+          },
+          {
+            "id": 2,
+            "width": 1280,
+            "height": 720,
+            "fps": 60,
+            "bayer": "RGGB10",
+            "full_field_crop": [
+              320,
+              180,
+              1280,
+              720
+            ]
+          },
+          {
+            "id": 3,
+            "width": 1280,
+            "height": 720,
+            "fps": 30,
+            "bayer": "RGGB10",
+            "full_field_crop": [
+              320,
+              180,
+              1280,
+              720
+            ]
+          }
+        ],
+        "files": [
+          {
+            "source": "payload/linear4/6.12.25+rpt-rpi-2712/gc2093.ko.xz",
+            "target": "/lib/modules/6.12.25+rpt-rpi-2712/updates/transcend/gc2093.ko.xz",
+            "mode": 420,
+            "sha256": "f146a6f389cd904cd3cf0345bb8f51962f1ef7bafb5aeda1abfe7611f7c06c56",
+            "bytes": 9116
+          },
+          {
+            "source": "payload/linear4/6.12.25+rpt-rpi-2712/gc2093_transcend.dtbo",
+            "target": "/boot/firmware/overlays/gc2093_transcend.dtbo",
+            "mode": 420,
+            "sha256": "0e3fc0c96be8806314d82641bfcb32fc84c235efd308883ddb561bc9432ac024",
+            "bytes": 3693
+          }
+        ],
+        "uncompressed_sha256": "2be0c12e4d29df39eb32fc3ee0f4e03fe59003817849fc83c3b4ec077f9e0958",
+        "uncompressed_size": 36648,
+        "available": true,
+        "hardware_validated": false,
+        "terminal_validated": false,
+        "mode": "Four linear RAW10 modes",
+        "of_compatible": "galaxycore,gc2093"
+      }
+    },
+    "runtimes": [
+      {
+        "id": "system-08",
+        "label": "libcamera 0.8.0 / rpicam-apps 1.15.0 (retain installed system files)",
+        "kernels": [
+          "6.18.60+rpt-rpi-2712"
+        ],
+        "sensors": [
+          "gc2093",
+          "imx675"
+        ],
+        "linear4": true,
+        "host": {
+          "hello": "/usr/local/bin/rpicam-hello",
+          "app_soname": "libcamera.so.0.8",
+          "host_files": {
+            "/usr/local/bin/rpicam-hello": "2917065dfd7e0abde71e0eebbdaa6a28548a1d3c1215259ed174d2cd2d1ef181",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so": "00504da7df5c395a254f9c12e07349ca1a7cb459f618867264f77d9f18dd152f",
+            "/usr/local/libexec/libcamera/raspberrypi_ipa_proxy": "8915cde6b98790693fbd22d1ee355bf9dc6dffdeb7f062ba488a0aee56e7b578",
+            "/usr/local/libexec/libcamera/ecm08-original/raspberrypi_ipa_proxy": "8de531427ee2da44f5966b29b5d8e4632a5094455ac32112bcfca6b9fa0ca05e",
+            "/usr/local/share/libcamera/ipa/rpi/pisp/gc2093.json": "5594b40711b00cfebd639c16dd596672941c6b4393b2809d4737fff6ad52f51e",
+            "/usr/local/share/libcamera/ipa/rpi/pisp/imx675.json": "468ef8ea05e29382f58f8ef2e65429f3b98e94aa666e48b5ca8a361a3cf2fde9",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera.so.0.8.0": "cfc02261dd3222376f1f72d0102645ba301efbfe7a55fc255840060c47bc3c68",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera-base.so.0.8.0": "9cec24df6f73bb7f890f1b2ab22d37aeaed5765468a4c6599a5b9a5b90fd6780",
+            "/usr/local/lib/aarch64-linux-gnu/librpicam_app.so.1.15.0": "5a6c08090e829dde68bb1b0e0605f6825a1aa0add77dcff84d2ce6d20f33d936",
+            "/usr/local/lib/aarch64-linux-gnu/rpicam-apps-preview/egl-preview.so": "4ff5563e37b984897589d3ae0345e0c12790d50340f3c003c47e3790f2194f23"
+          },
+          "must_be_absent": [
+            "/usr/local/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so.sign"
+          ],
+          "check_elf": [
+            "/usr/local/bin/rpicam-hello",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so",
+            "/usr/local/libexec/libcamera/ecm08-original/raspberrypi_ipa_proxy"
+          ],
+          "resolved": {
+            "libcamera.so.0.8": "/usr/local/lib/aarch64-linux-gnu/libcamera.so.0.8.0",
+            "libcamera-base.so.0.8": "/usr/local/lib/aarch64-linux-gnu/libcamera-base.so.0.8.0"
+          },
+          "app_version": "1.15.0",
+          "version_strings": [
+            "v1.15.0",
+            "v0.8.0+rpt20261104"
+          ],
+          "override_variables": [
+            "LD_LIBRARY_PATH",
+            "LD_PRELOAD",
+            "LIBCAMERA_IPA_MODULE_PATH",
+            "LIBCAMERA_IPA_PROXY_PATH",
+            "LIBCAMERA_IPA_CONFIG_PATH",
+            "LIBCAMERA_RPI_TUNING_FILE",
+            "LIBCAMERA_IPA_FORCE_ISOLATION"
+          ]
+        },
+        "validation": "6.18 ECM100 four-mode hot-load preview observed on the system 0.8. ECM300 physical preview and packaged cold boot pending.",
+        "coverage": {
+          "gc2093": "GC2093 r2 with system 0.8: four-mode preview on Pi 5 verified in Partner 0.3.0-5. This General installer: isolated validation.",
+          "imx675": "Module and DTBO verified offline. This IMX675 target package: hardware probe and preview pending."
+        },
+        "runtime_version": "0.8.0",
+        "runtime_type": "Shared system"
+      },
+      {
+        "id": "imx675-1.0.0-company-08",
+        "label": "libcamera 0.8.0 / IMX675 1.0.0 (company system)",
+        "kernels": [
+          "6.18.60+rpt-rpi-2712"
+        ],
+        "sensors": [
+          "imx675"
+        ],
+        "linear4": false,
+        "host": {
+          "hello": "/usr/local/bin/rpicam-hello",
+          "app_soname": "libcamera.so.0.8",
+          "host_files": {
+            "/usr/local/bin/rpicam-hello": "2917065dfd7e0abde71e0eebbdaa6a28548a1d3c1215259ed174d2cd2d1ef181",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so": "4c60f3199981472d34a6ac65a781bef2d02a5270ee306ca8d1a1e25dc54e27e9",
+            "/usr/local/libexec/libcamera/raspberrypi_ipa_proxy": "8de531427ee2da44f5966b29b5d8e4632a5094455ac32112bcfca6b9fa0ca05e",
+            "/usr/local/share/libcamera/ipa/rpi/pisp/imx675.json": "468ef8ea05e29382f58f8ef2e65429f3b98e94aa666e48b5ca8a361a3cf2fde9",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera.so.0.8.0": "cfc02261dd3222376f1f72d0102645ba301efbfe7a55fc255840060c47bc3c68",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera-base.so.0.8.0": "9cec24df6f73bb7f890f1b2ab22d37aeaed5765468a4c6599a5b9a5b90fd6780",
+            "/usr/local/lib/aarch64-linux-gnu/librpicam_app.so.1.15.0": "5a6c08090e829dde68bb1b0e0605f6825a1aa0add77dcff84d2ce6d20f33d936",
+            "/usr/local/lib/aarch64-linux-gnu/rpicam-apps-preview/egl-preview.so": "4ff5563e37b984897589d3ae0345e0c12790d50340f3c003c47e3790f2194f23",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so.sign": "4907ca903fde32d3ef09d8ad6be859ebafb09de71c66ed331b69086a1aeb869c"
+          },
+          "must_be_absent": [],
+          "check_elf": [
+            "/usr/local/bin/rpicam-hello",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so",
+            "/usr/local/libexec/libcamera/raspberrypi_ipa_proxy"
+          ],
+          "resolved": {
+            "libcamera.so.0.8": "/usr/local/lib/aarch64-linux-gnu/libcamera.so.0.8.0",
+            "libcamera-base.so.0.8": "/usr/local/lib/aarch64-linux-gnu/libcamera-base.so.0.8.0"
+          },
+          "app_version": "1.15.0",
+          "version_strings": [
+            "v1.15.0",
+            "v0.8.0+rpt20261104"
+          ],
+          "override_variables": [
+            "LD_LIBRARY_PATH",
+            "LD_PRELOAD",
+            "LIBCAMERA_IPA_MODULE_PATH",
+            "LIBCAMERA_IPA_PROXY_PATH",
+            "LIBCAMERA_IPA_CONFIG_PATH",
+            "LIBCAMERA_RPI_TUNING_FILE",
+            "LIBCAMERA_IPA_FORCE_ISOLATION"
+          ],
+          "requires_setpriv": false,
+          "description": "Company IMX675 application, signed IPA, worker and PiSP tuning verified"
+        },
+        "validation": "Vendor release mode table. This General package and the exact driver/runtime pair require physical preview.",
+        "coverage": {
+          "imx675": "Vendor release mode table. This General package and the exact driver/runtime pair require physical preview."
+        },
+        "runtime_version": "0.8.0",
+        "driver_profiles": {
+          "6.18.60+rpt-rpi-2712": {
+            "imx675": {
+              "product": "ECM300",
+              "sensor": "imx675",
+              "available": true,
+              "hardware_validated": false,
+              "terminal_validated": false,
+              "kernel": "6.18.60+rpt-rpi-2712",
+              "architecture": "aarch64",
+              "overlay_name": "imx675_transcend",
+              "module_name": "imx675",
+              "port": "CSI1",
+              "mode": "2608 x 1964 / RAW10 (active 2592 x 1944)",
+              "files": [
+                {
+                  "source": "payload/company-20261113/6.18.60+rpt-rpi-2712/imx675.ko.xz",
+                  "target": "/lib/modules/6.18.60+rpt-rpi-2712/updates/transcend/imx675.ko.xz",
+                  "sha256": "aba4e28279e2b6e19526eaa1bfc3704e066e5072e210ff0381879ee512dfc156",
+                  "mode": 420
+                },
+                {
+                  "source": "payload/company-20261113/6.18.60+rpt-rpi-2712/imx675_transcend.dtbo",
+                  "target": "/boot/firmware/overlays/imx675_transcend.dtbo",
+                  "sha256": "54c2ed0e51535682e8b9d3035b1875d61fc1fba89725d543f8acc1c1c9220b32",
+                  "mode": 420
+                }
+              ],
+              "hardware_validation_evidence": "Vendor release mode table. This General package and the exact driver/runtime pair require physical preview.",
+              "module_version": "1.0.0",
+              "module_srcversion": "A3982A4183E3ACE2391BA26",
+              "version_policy": "version_and_srcversion",
+              "link_frequency_hz": 594000000,
+              "lanes": 4,
+              "modes": [
+                {
+                  "id": 0,
+                  "width": 2608,
+                  "height": 1964,
+                  "preview_width": 2592,
+                  "preview_height": 1944,
+                  "bayer": "BGGR10",
+                  "fps": null,
+                  "max_fps": 60
+                },
+                {
+                  "id": 1,
+                  "width": 2560,
+                  "height": 1440,
+                  "preview_width": 2560,
+                  "preview_height": 1440,
+                  "bayer": "BGGR10",
+                  "fps": null,
+                  "max_fps": 60
+                },
+                {
+                  "id": 2,
+                  "width": 1920,
+                  "height": 1080,
+                  "preview_width": 1920,
+                  "preview_height": 1080,
+                  "bayer": "BGGR10",
+                  "fps": null,
+                  "max_fps": 60
+                }
+              ],
+              "chip_id_policy": {
+                "expected": "0x7615",
+                "srcversion": "A3982A4183E3ACE2391BA26",
+                "reason": "This driver reads 0x4d12/0x4d13 at probe. No device-specific reading available to Manager."
+              },
+              "source_release": "ECM300-RPI5.git 81bcb344 / ecm300-rpi5-20261113.tar.gz",
+              "of_compatible": "sony,imx675"
+            }
+          }
+        },
+        "preferred_sensors": [
+          "imx675"
+        ],
+        "runtime_type": "Company system"
+      },
+      {
+        "id": "imx675-1.0.0-system-08",
+        "label": "libcamera 0.8.0 / IMX675 1.0.0 (shared system)",
+        "kernels": [
+          "6.18.60+rpt-rpi-2712"
+        ],
+        "sensors": [
+          "imx675"
+        ],
+        "linear4": false,
+        "host": {
+          "hello": "/usr/local/bin/rpicam-hello",
+          "app_soname": "libcamera.so.0.8",
+          "host_files": {
+            "/usr/local/bin/rpicam-hello": "2917065dfd7e0abde71e0eebbdaa6a28548a1d3c1215259ed174d2cd2d1ef181",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so": "00504da7df5c395a254f9c12e07349ca1a7cb459f618867264f77d9f18dd152f",
+            "/usr/local/libexec/libcamera/raspberrypi_ipa_proxy": "8915cde6b98790693fbd22d1ee355bf9dc6dffdeb7f062ba488a0aee56e7b578",
+            "/usr/local/libexec/libcamera/ecm08-original/raspberrypi_ipa_proxy": "8de531427ee2da44f5966b29b5d8e4632a5094455ac32112bcfca6b9fa0ca05e",
+            "/usr/local/share/libcamera/ipa/rpi/pisp/gc2093.json": "5594b40711b00cfebd639c16dd596672941c6b4393b2809d4737fff6ad52f51e",
+            "/usr/local/share/libcamera/ipa/rpi/pisp/imx675.json": "468ef8ea05e29382f58f8ef2e65429f3b98e94aa666e48b5ca8a361a3cf2fde9",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera.so.0.8.0": "cfc02261dd3222376f1f72d0102645ba301efbfe7a55fc255840060c47bc3c68",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera-base.so.0.8.0": "9cec24df6f73bb7f890f1b2ab22d37aeaed5765468a4c6599a5b9a5b90fd6780",
+            "/usr/local/lib/aarch64-linux-gnu/librpicam_app.so.1.15.0": "5a6c08090e829dde68bb1b0e0605f6825a1aa0add77dcff84d2ce6d20f33d936",
+            "/usr/local/lib/aarch64-linux-gnu/rpicam-apps-preview/egl-preview.so": "4ff5563e37b984897589d3ae0345e0c12790d50340f3c003c47e3790f2194f23"
+          },
+          "must_be_absent": [
+            "/usr/local/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so.sign"
+          ],
+          "check_elf": [
+            "/usr/local/bin/rpicam-hello",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so",
+            "/usr/local/libexec/libcamera/ecm08-original/raspberrypi_ipa_proxy"
+          ],
+          "resolved": {
+            "libcamera.so.0.8": "/usr/local/lib/aarch64-linux-gnu/libcamera.so.0.8.0",
+            "libcamera-base.so.0.8": "/usr/local/lib/aarch64-linux-gnu/libcamera-base.so.0.8.0"
+          },
+          "app_version": "1.15.0",
+          "version_strings": [
+            "v1.15.0",
+            "v0.8.0+rpt20261104"
+          ],
+          "override_variables": [
+            "LD_LIBRARY_PATH",
+            "LD_PRELOAD",
+            "LIBCAMERA_IPA_MODULE_PATH",
+            "LIBCAMERA_IPA_PROXY_PATH",
+            "LIBCAMERA_IPA_CONFIG_PATH",
+            "LIBCAMERA_RPI_TUNING_FILE",
+            "LIBCAMERA_IPA_FORCE_ISOLATION"
+          ]
+        },
+        "validation": "Vendor release mode table. This General package and the exact driver/runtime pair require physical preview.",
+        "coverage": {
+          "imx675": "New pairing: company 1.0.0 driver and shared dual-helper 0.8. Physical ECM300 validation pending."
+        },
+        "runtime_version": "0.8.0",
+        "driver_profiles": {
+          "6.18.60+rpt-rpi-2712": {
+            "imx675": {
+              "product": "ECM300",
+              "sensor": "imx675",
+              "available": true,
+              "hardware_validated": false,
+              "terminal_validated": false,
+              "kernel": "6.18.60+rpt-rpi-2712",
+              "architecture": "aarch64",
+              "overlay_name": "imx675_transcend",
+              "module_name": "imx675",
+              "port": "CSI1",
+              "mode": "2608 x 1964 / RAW10 (active 2592 x 1944)",
+              "files": [
+                {
+                  "source": "payload/company-20261113/6.18.60+rpt-rpi-2712/imx675.ko.xz",
+                  "target": "/lib/modules/6.18.60+rpt-rpi-2712/updates/transcend/imx675.ko.xz",
+                  "sha256": "aba4e28279e2b6e19526eaa1bfc3704e066e5072e210ff0381879ee512dfc156",
+                  "mode": 420
+                },
+                {
+                  "source": "payload/company-20261113/6.18.60+rpt-rpi-2712/imx675_transcend.dtbo",
+                  "target": "/boot/firmware/overlays/imx675_transcend.dtbo",
+                  "sha256": "54c2ed0e51535682e8b9d3035b1875d61fc1fba89725d543f8acc1c1c9220b32",
+                  "mode": 420
+                }
+              ],
+              "hardware_validation_evidence": "Vendor release mode table. This General package and the exact driver/runtime pair require physical preview.",
+              "module_version": "1.0.0",
+              "module_srcversion": "A3982A4183E3ACE2391BA26",
+              "version_policy": "version_and_srcversion",
+              "link_frequency_hz": 594000000,
+              "lanes": 4,
+              "modes": [
+                {
+                  "id": 0,
+                  "width": 2608,
+                  "height": 1964,
+                  "preview_width": 2592,
+                  "preview_height": 1944,
+                  "bayer": "BGGR10",
+                  "fps": null,
+                  "max_fps": 60
+                },
+                {
+                  "id": 1,
+                  "width": 2560,
+                  "height": 1440,
+                  "preview_width": 2560,
+                  "preview_height": 1440,
+                  "bayer": "BGGR10",
+                  "fps": null,
+                  "max_fps": 60
+                },
+                {
+                  "id": 2,
+                  "width": 1920,
+                  "height": 1080,
+                  "preview_width": 1920,
+                  "preview_height": 1080,
+                  "bayer": "BGGR10",
+                  "fps": null,
+                  "max_fps": 60
+                }
+              ],
+              "chip_id_policy": {
+                "expected": "0x7615",
+                "srcversion": "A3982A4183E3ACE2391BA26",
+                "reason": "This driver reads 0x4d12/0x4d13 at probe. No device-specific reading available to Manager."
+              },
+              "source_release": "ECM300-RPI5.git 81bcb344 / ecm300-rpi5-20261113.tar.gz",
+              "of_compatible": "sony,imx675"
+            }
+          }
+        },
+        "preferred_sensors": [
+          "imx675"
+        ],
+        "runtime_type": "Shared system"
+      },
+      {
+        "id": "compat-0.5.2",
+        "label": "libcamera 0.5.2 / apps 1.7.0 (ECM100 four-mode driver)",
+        "kernels": [
+          "6.12.25+rpt-rpi-2712"
+        ],
+        "sensors": [
+          "gc2093"
+        ],
+        "linear4": true,
+        "validation": "6.12 module symbol CRC and offline DT merge checked. Probe, four-mode capture and desktop preview pending.",
+        "coverage": {
+          "gc2093": "6.12 module symbol CRC and offline DT merge checked. Probe, four-mode capture and desktop preview pending."
+        },
+        "terminal_hello": {
+          "app": "/usr/bin/rpicam-hello",
+          "version_strings": [
+            "v1.7.0",
+            "v0.5.2+99-bfd68f78"
+          ]
+        }
+      },
+      {
+        "id": "rc5-0.5.2",
+        "label": "libcamera 0.5.2 / apps 1.7.0 (original rc5 driver)",
+        "kernels": [
+          "6.12.25+rpt-rpi-2712"
+        ],
+        "sensors": [
+          "gc2093",
+          "imx675"
+        ],
+        "validation": "Original rc5 driver and runtime payloads retained. Installation, camera switching and restore on the new package require hardware testing.",
+        "coverage": {
+          "gc2093": "Original rc5 driver and runtime payloads retained. Installation, camera switching and restore on the new package require hardware testing.",
+          "imx675": "Original 6.12 camera stack: historical capture. This target package: hardware check pending."
+        }
+      },
+      {
+        "id": "compat-0.7.2",
+        "label": "libcamera 0.7.2 / apps 1.14.0 (ECM100 four-mode driver)",
+        "kernels": [
+          "6.18.60+rpt-rpi-2712"
+        ],
+        "sensors": [
+          "gc2093"
+        ],
+        "linear4": true,
+        "validation": "6.18 ECM100 four-mode desktop preview observed with private 1.14/0.7.2. Normal-light image quality and this packaged deployment pending.",
+        "coverage": {
+          "gc2093": "Earlier r1 four-mode preview observed with 0.7.2. This r2 and runtime pairing needs hardware preview."
+        }
+      },
+      {
+        "id": "rc5-0.7.2",
+        "label": "libcamera 0.7.2 / apps 1.14.0 (original rc5 driver)",
+        "kernels": [
+          "6.18.60+rpt-rpi-2712"
+        ],
+        "sensors": [
+          "gc2093",
+          "imx675"
+        ],
+        "validation": "Original rc5 driver and runtime payloads retained. Installation, camera switching and restore on the new package require hardware testing.",
+        "coverage": {
+          "gc2093": "Original rc5 driver and runtime payloads retained. Installation, camera switching and restore on the new package require hardware testing.",
+          "imx675": "Module and DTBO verified offline. This IMX675 target package: hardware probe and preview pending."
+        }
+      },
+      {
+        "id": "imx675-sensorinfo1-company-08",
+        "label": "libcamera 0.8.0 / IMX675 1.0.1-sensorinfo1 (company system)",
+        "kernels": [
+          "6.18.60+rpt-rpi-2712"
+        ],
+        "sensors": [
+          "imx675"
+        ],
+        "linear4": false,
+        "host": {
+          "hello": "/usr/local/bin/rpicam-hello",
+          "app_soname": "libcamera.so.0.8",
+          "host_files": {
+            "/usr/local/bin/rpicam-hello": "2917065dfd7e0abde71e0eebbdaa6a28548a1d3c1215259ed174d2cd2d1ef181",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so": "4c60f3199981472d34a6ac65a781bef2d02a5270ee306ca8d1a1e25dc54e27e9",
+            "/usr/local/libexec/libcamera/raspberrypi_ipa_proxy": "8de531427ee2da44f5966b29b5d8e4632a5094455ac32112bcfca6b9fa0ca05e",
+            "/usr/local/share/libcamera/ipa/rpi/pisp/imx675.json": "468ef8ea05e29382f58f8ef2e65429f3b98e94aa666e48b5ca8a361a3cf2fde9",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera.so.0.8.0": "cfc02261dd3222376f1f72d0102645ba301efbfe7a55fc255840060c47bc3c68",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera-base.so.0.8.0": "9cec24df6f73bb7f890f1b2ab22d37aeaed5765468a4c6599a5b9a5b90fd6780",
+            "/usr/local/lib/aarch64-linux-gnu/librpicam_app.so.1.15.0": "5a6c08090e829dde68bb1b0e0605f6825a1aa0add77dcff84d2ce6d20f33d936",
+            "/usr/local/lib/aarch64-linux-gnu/rpicam-apps-preview/egl-preview.so": "4ff5563e37b984897589d3ae0345e0c12790d50340f3c003c47e3790f2194f23",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so.sign": "4907ca903fde32d3ef09d8ad6be859ebafb09de71c66ed331b69086a1aeb869c"
+          },
+          "must_be_absent": [],
+          "check_elf": [
+            "/usr/local/bin/rpicam-hello",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so",
+            "/usr/local/libexec/libcamera/raspberrypi_ipa_proxy"
+          ],
+          "resolved": {
+            "libcamera.so.0.8": "/usr/local/lib/aarch64-linux-gnu/libcamera.so.0.8.0",
+            "libcamera-base.so.0.8": "/usr/local/lib/aarch64-linux-gnu/libcamera-base.so.0.8.0"
+          },
+          "app_version": "1.15.0",
+          "version_strings": [
+            "v1.15.0",
+            "v0.8.0+rpt20261104"
+          ],
+          "override_variables": [
+            "LD_LIBRARY_PATH",
+            "LD_PRELOAD",
+            "LIBCAMERA_IPA_MODULE_PATH",
+            "LIBCAMERA_IPA_PROXY_PATH",
+            "LIBCAMERA_IPA_CONFIG_PATH",
+            "LIBCAMERA_RPI_TUNING_FILE",
+            "LIBCAMERA_IPA_FORCE_ISOLATION"
+          ],
+          "requires_setpriv": false,
+          "description": "Company IMX675 application, signed IPA, worker and PiSP tuning verified"
+        },
+        "validation": "Workstation candidate derived from company 1.0.0. Probe, preview and sustained frame rates await ECM300 board validation.",
+        "coverage": {
+          "imx675": "Workstation candidate derived from company 1.0.0. Probe, preview and sustained frame rates await ECM300 board validation."
+        },
+        "runtime_version": "0.8.0",
+        "driver_profiles": {
+          "6.18.60+rpt-rpi-2712": {
+            "imx675": {
+              "product": "ECM300",
+              "sensor": "imx675",
+              "available": true,
+              "hardware_validated": false,
+              "terminal_validated": false,
+              "kernel": "6.18.60+rpt-rpi-2712",
+              "architecture": "aarch64",
+              "overlay_name": "imx675_transcend",
+              "module_name": "imx675",
+              "port": "CSI1",
+              "mode": "2608 x 1964 / RAW10 (active 2592 x 1944)",
+              "files": [
+                {
+                  "source": "payload/imx675-sensorinfo-20261201/6.18.60+rpt-rpi-2712/imx675.ko.xz",
+                  "target": "/lib/modules/6.18.60+rpt-rpi-2712/updates/transcend/imx675.ko.xz",
+                  "sha256": "3abb2c445eeed71eb81e55dd1f4dfada75a596a40623ddb3e08805ea899f53dc",
+                  "mode": 420
+                },
+                {
+                  "source": "payload/company-20261113/6.18.60+rpt-rpi-2712/imx675_transcend.dtbo",
+                  "target": "/boot/firmware/overlays/imx675_transcend.dtbo",
+                  "sha256": "54c2ed0e51535682e8b9d3035b1875d61fc1fba89725d543f8acc1c1c9220b32",
+                  "mode": 420
+                }
+              ],
+              "hardware_validation_evidence": "Workstation candidate derived from company 1.0.0. Probe, preview and sustained frame rates await ECM300 board validation.",
+              "module_version": "1.0.1-sensorinfo1",
+              "module_srcversion": "E1EB6981E5133FE281538E5",
+              "version_policy": "version_and_srcversion",
+              "link_frequency_hz": 594000000,
+              "lanes": 4,
+              "modes": [
+                {
+                  "id": 0,
+                  "width": 2608,
+                  "height": 1964,
+                  "preview_width": 2592,
+                  "preview_height": 1944,
+                  "bayer": "BGGR10",
+                  "fps": 60,
+                  "max_fps": 60,
+                  "frame_rate_control": "vblank"
+                },
+                {
+                  "id": 1,
+                  "width": 2608,
+                  "height": 1964,
+                  "preview_width": 2592,
+                  "preview_height": 1944,
+                  "bayer": "BGGR10",
+                  "fps": 30,
+                  "max_fps": 60,
+                  "frame_rate_control": "vblank"
+                },
+                {
+                  "id": 2,
+                  "width": 2560,
+                  "height": 1440,
+                  "preview_width": 2560,
+                  "preview_height": 1440,
+                  "bayer": "BGGR10",
+                  "fps": 60,
+                  "max_fps": 60,
+                  "frame_rate_control": "vblank"
+                },
+                {
+                  "id": 3,
+                  "width": 2560,
+                  "height": 1440,
+                  "preview_width": 2560,
+                  "preview_height": 1440,
+                  "bayer": "BGGR10",
+                  "fps": 30,
+                  "max_fps": 60,
+                  "frame_rate_control": "vblank"
+                },
+                {
+                  "id": 4,
+                  "width": 1920,
+                  "height": 1080,
+                  "preview_width": 1920,
+                  "preview_height": 1080,
+                  "bayer": "BGGR10",
+                  "fps": 60,
+                  "max_fps": 60,
+                  "frame_rate_control": "vblank"
+                },
+                {
+                  "id": 5,
+                  "width": 1920,
+                  "height": 1080,
+                  "preview_width": 1920,
+                  "preview_height": 1080,
+                  "bayer": "BGGR10",
+                  "fps": 30,
+                  "max_fps": 60,
+                  "frame_rate_control": "vblank"
+                }
+              ],
+              "chip_id_policy": {
+                "expected": "0x7615",
+                "srcversion": "E1EB6981E5133FE281538E5",
+                "source": "imx675-probe-cache"
+              },
+              "source_release": "2026-12-01-sensorinfo-6.18.60 (derived from ECM300-RPI5.git 81bcb344)",
+              "fixed_preview_menu": true,
+              "of_compatible": "sony,imx675"
+            }
+          }
+        },
+        "preferred_sensors": [],
+        "runtime_type": "Company system"
+      },
+      {
+        "id": "imx675-sensorinfo1-system-08",
+        "label": "libcamera 0.8.0 / IMX675 1.0.1-sensorinfo1 (shared system)",
+        "kernels": [
+          "6.18.60+rpt-rpi-2712"
+        ],
+        "sensors": [
+          "imx675"
+        ],
+        "linear4": false,
+        "host": {
+          "hello": "/usr/local/bin/rpicam-hello",
+          "app_soname": "libcamera.so.0.8",
+          "host_files": {
+            "/usr/local/bin/rpicam-hello": "2917065dfd7e0abde71e0eebbdaa6a28548a1d3c1215259ed174d2cd2d1ef181",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so": "00504da7df5c395a254f9c12e07349ca1a7cb459f618867264f77d9f18dd152f",
+            "/usr/local/libexec/libcamera/raspberrypi_ipa_proxy": "8915cde6b98790693fbd22d1ee355bf9dc6dffdeb7f062ba488a0aee56e7b578",
+            "/usr/local/libexec/libcamera/ecm08-original/raspberrypi_ipa_proxy": "8de531427ee2da44f5966b29b5d8e4632a5094455ac32112bcfca6b9fa0ca05e",
+            "/usr/local/share/libcamera/ipa/rpi/pisp/gc2093.json": "5594b40711b00cfebd639c16dd596672941c6b4393b2809d4737fff6ad52f51e",
+            "/usr/local/share/libcamera/ipa/rpi/pisp/imx675.json": "468ef8ea05e29382f58f8ef2e65429f3b98e94aa666e48b5ca8a361a3cf2fde9",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera.so.0.8.0": "cfc02261dd3222376f1f72d0102645ba301efbfe7a55fc255840060c47bc3c68",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera-base.so.0.8.0": "9cec24df6f73bb7f890f1b2ab22d37aeaed5765468a4c6599a5b9a5b90fd6780",
+            "/usr/local/lib/aarch64-linux-gnu/librpicam_app.so.1.15.0": "5a6c08090e829dde68bb1b0e0605f6825a1aa0add77dcff84d2ce6d20f33d936",
+            "/usr/local/lib/aarch64-linux-gnu/rpicam-apps-preview/egl-preview.so": "4ff5563e37b984897589d3ae0345e0c12790d50340f3c003c47e3790f2194f23"
+          },
+          "must_be_absent": [
+            "/usr/local/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so.sign"
+          ],
+          "check_elf": [
+            "/usr/local/bin/rpicam-hello",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so",
+            "/usr/local/libexec/libcamera/ecm08-original/raspberrypi_ipa_proxy"
+          ],
+          "resolved": {
+            "libcamera.so.0.8": "/usr/local/lib/aarch64-linux-gnu/libcamera.so.0.8.0",
+            "libcamera-base.so.0.8": "/usr/local/lib/aarch64-linux-gnu/libcamera-base.so.0.8.0"
+          },
+          "app_version": "1.15.0",
+          "version_strings": [
+            "v1.15.0",
+            "v0.8.0+rpt20261104"
+          ],
+          "override_variables": [
+            "LD_LIBRARY_PATH",
+            "LD_PRELOAD",
+            "LIBCAMERA_IPA_MODULE_PATH",
+            "LIBCAMERA_IPA_PROXY_PATH",
+            "LIBCAMERA_IPA_CONFIG_PATH",
+            "LIBCAMERA_RPI_TUNING_FILE",
+            "LIBCAMERA_IPA_FORCE_ISOLATION"
+          ]
+        },
+        "validation": "Workstation candidate derived from company 1.0.0. Probe, preview and sustained frame rates await ECM300 board validation.",
+        "coverage": {
+          "imx675": "Workstation candidate derived from company 1.0.0. Probe, preview and sustained frame rates await ECM300 board validation."
+        },
+        "runtime_version": "0.8.0",
+        "driver_profiles": {
+          "6.18.60+rpt-rpi-2712": {
+            "imx675": {
+              "product": "ECM300",
+              "sensor": "imx675",
+              "available": true,
+              "hardware_validated": false,
+              "terminal_validated": false,
+              "kernel": "6.18.60+rpt-rpi-2712",
+              "architecture": "aarch64",
+              "overlay_name": "imx675_transcend",
+              "module_name": "imx675",
+              "port": "CSI1",
+              "mode": "2608 x 1964 / RAW10 (active 2592 x 1944)",
+              "files": [
+                {
+                  "source": "payload/imx675-sensorinfo-20261201/6.18.60+rpt-rpi-2712/imx675.ko.xz",
+                  "target": "/lib/modules/6.18.60+rpt-rpi-2712/updates/transcend/imx675.ko.xz",
+                  "sha256": "3abb2c445eeed71eb81e55dd1f4dfada75a596a40623ddb3e08805ea899f53dc",
+                  "mode": 420
+                },
+                {
+                  "source": "payload/company-20261113/6.18.60+rpt-rpi-2712/imx675_transcend.dtbo",
+                  "target": "/boot/firmware/overlays/imx675_transcend.dtbo",
+                  "sha256": "54c2ed0e51535682e8b9d3035b1875d61fc1fba89725d543f8acc1c1c9220b32",
+                  "mode": 420
+                }
+              ],
+              "hardware_validation_evidence": "Workstation candidate derived from company 1.0.0. Probe, preview and sustained frame rates await ECM300 board validation.",
+              "module_version": "1.0.1-sensorinfo1",
+              "module_srcversion": "E1EB6981E5133FE281538E5",
+              "version_policy": "version_and_srcversion",
+              "link_frequency_hz": 594000000,
+              "lanes": 4,
+              "modes": [
+                {
+                  "id": 0,
+                  "width": 2608,
+                  "height": 1964,
+                  "preview_width": 2592,
+                  "preview_height": 1944,
+                  "bayer": "BGGR10",
+                  "fps": 60,
+                  "max_fps": 60,
+                  "frame_rate_control": "vblank"
+                },
+                {
+                  "id": 1,
+                  "width": 2608,
+                  "height": 1964,
+                  "preview_width": 2592,
+                  "preview_height": 1944,
+                  "bayer": "BGGR10",
+                  "fps": 30,
+                  "max_fps": 60,
+                  "frame_rate_control": "vblank"
+                },
+                {
+                  "id": 2,
+                  "width": 2560,
+                  "height": 1440,
+                  "preview_width": 2560,
+                  "preview_height": 1440,
+                  "bayer": "BGGR10",
+                  "fps": 60,
+                  "max_fps": 60,
+                  "frame_rate_control": "vblank"
+                },
+                {
+                  "id": 3,
+                  "width": 2560,
+                  "height": 1440,
+                  "preview_width": 2560,
+                  "preview_height": 1440,
+                  "bayer": "BGGR10",
+                  "fps": 30,
+                  "max_fps": 60,
+                  "frame_rate_control": "vblank"
+                },
+                {
+                  "id": 4,
+                  "width": 1920,
+                  "height": 1080,
+                  "preview_width": 1920,
+                  "preview_height": 1080,
+                  "bayer": "BGGR10",
+                  "fps": 60,
+                  "max_fps": 60,
+                  "frame_rate_control": "vblank"
+                },
+                {
+                  "id": 5,
+                  "width": 1920,
+                  "height": 1080,
+                  "preview_width": 1920,
+                  "preview_height": 1080,
+                  "bayer": "BGGR10",
+                  "fps": 30,
+                  "max_fps": 60,
+                  "frame_rate_control": "vblank"
+                }
+              ],
+              "chip_id_policy": {
+                "expected": "0x7615",
+                "srcversion": "E1EB6981E5133FE281538E5",
+                "source": "imx675-probe-cache"
+              },
+              "source_release": "2026-12-01-sensorinfo-6.18.60 (derived from ECM300-RPI5.git 81bcb344)",
+              "fixed_preview_menu": true,
+              "of_compatible": "sony,imx675"
+            }
+          }
+        },
+        "preferred_sensors": [],
+        "runtime_type": "Shared system"
+      },
+      {
+        "id": "imx675-sensorinfo1-k612-0.5.2",
+        "label": "libcamera 0.5.2 / IMX675 1.0.1-sensorinfo1-k612",
+        "kernels": [
+          "6.12.25+rpt-rpi-2712"
+        ],
+        "sensors": [
+          "imx675"
+        ],
+        "auto_install": true,
+        "linear4": false,
+        "validation": "6.12 Pi 5 / ECM300: probe and six short desktop streams verified with the signed 0.5.2 stack family. Package activation is checked separately.",
+        "coverage": {
+          "imx675": "6.12 Pi 5 / ECM300: probe and six short desktop streams verified with the signed 0.5.2 stack family. Package activation is checked separately."
+        },
+        "driver_profiles": {
+          "6.12.25+rpt-rpi-2712": {
+            "imx675": {
+              "product": "ECM300",
+              "sensor": "imx675",
+              "available": true,
+              "hardware_validated": true,
+              "terminal_validated": false,
+              "kernel": "6.12.25+rpt-rpi-2712",
+              "architecture": "aarch64",
+              "overlay_name": "imx675_transcend",
+              "module_name": "imx675",
+              "port": "CSI1",
+              "mode": "2608 x 1964 / RAW10 (active 2592 x 1944)",
+              "files": [
+                {
+                  "source": "payload/imx675-sensorinfo-20261201/6.12.25+rpt-rpi-2712/imx675.ko.xz",
+                  "target": "/lib/modules/6.12.25+rpt-rpi-2712/updates/transcend/imx675.ko.xz",
+                  "sha256": "d34973bf29c7882ed6e92f22b230cfd95bebb4dca6efa0f5a07ce234eb76aecb",
+                  "mode": 420
+                },
+                {
+                  "source": "payload/6.12.25+rpt-rpi-2712/imx675/imx675_transcend.dtbo",
+                  "target": "/boot/firmware/overlays/imx675_transcend.dtbo",
+                  "sha256": "54c2ed0e51535682e8b9d3035b1875d61fc1fba89725d543f8acc1c1c9220b32",
+                  "mode": 420
+                }
+              ],
+              "hardware_validation_evidence": "6.12 Pi 5 / ECM300: probe and six short desktop streams verified with the signed 0.5.2 stack family. Package activation is checked separately.",
+              "module_version": "1.0.1-sensorinfo1-k612",
+              "module_srcversion": "8B9E6299D2832B317E78F1D",
+              "version_policy": "version_and_srcversion",
+              "link_frequency_hz": 594000000,
+              "lanes": 4,
+              "modes": [
+                {
+                  "id": 0,
+                  "width": 2608,
+                  "height": 1964,
+                  "preview_width": 2592,
+                  "preview_height": 1944,
+                  "bayer": "BGGR10",
+                  "fps": 60,
+                  "max_fps": 60,
+                  "frame_rate_control": "vblank"
+                },
+                {
+                  "id": 1,
+                  "width": 2608,
+                  "height": 1964,
+                  "preview_width": 2592,
+                  "preview_height": 1944,
+                  "bayer": "BGGR10",
+                  "fps": 30,
+                  "max_fps": 60,
+                  "frame_rate_control": "vblank"
+                },
+                {
+                  "id": 2,
+                  "width": 2560,
+                  "height": 1440,
+                  "preview_width": 2560,
+                  "preview_height": 1440,
+                  "bayer": "BGGR10",
+                  "fps": 60,
+                  "max_fps": 60,
+                  "frame_rate_control": "vblank"
+                },
+                {
+                  "id": 3,
+                  "width": 2560,
+                  "height": 1440,
+                  "preview_width": 2560,
+                  "preview_height": 1440,
+                  "bayer": "BGGR10",
+                  "fps": 30,
+                  "max_fps": 60,
+                  "frame_rate_control": "vblank"
+                },
+                {
+                  "id": 4,
+                  "width": 1920,
+                  "height": 1080,
+                  "preview_width": 1920,
+                  "preview_height": 1080,
+                  "bayer": "BGGR10",
+                  "fps": 60,
+                  "max_fps": 60,
+                  "frame_rate_control": "vblank"
+                },
+                {
+                  "id": 5,
+                  "width": 1920,
+                  "height": 1080,
+                  "preview_width": 1920,
+                  "preview_height": 1080,
+                  "bayer": "BGGR10",
+                  "fps": 30,
+                  "max_fps": 60,
+                  "frame_rate_control": "vblank"
+                }
+              ],
+              "chip_id_policy": {
+                "expected": "0x7615",
+                "srcversion": "8B9E6299D2832B317E78F1D",
+                "source": "imx675-probe-cache"
+              },
+              "source_release": "2026-12-01-sensorinfo-6.12.25",
+              "fixed_preview_menu": true,
+              "of_compatible": "sony,imx675"
+            }
+          }
+        },
+        "terminal_hello": {
+          "app": "/usr/bin/rpicam-hello",
+          "version_strings": [
+            "v1.7.0",
+            "v0.5.2+99-bfd68f78"
+          ]
+        }
+      },
+      {
+        "id": "imx675-ecm3001-system-08",
+        "label": "libcamera 0.8.0 / IMX675 1.0.2-ecm3001 (shared system)",
+        "kernels": [
+          "6.18.60+rpt-rpi-2712"
+        ],
+        "sensors": [
+          "imx675"
+        ],
+        "linear4": false,
+        "host": {
+          "hello": "/usr/local/bin/rpicam-hello",
+          "app_soname": "libcamera.so.0.8",
+          "host_files": {
+            "/usr/local/bin/rpicam-hello": "2917065dfd7e0abde71e0eebbdaa6a28548a1d3c1215259ed174d2cd2d1ef181",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so": "00504da7df5c395a254f9c12e07349ca1a7cb459f618867264f77d9f18dd152f",
+            "/usr/local/libexec/libcamera/raspberrypi_ipa_proxy": "8915cde6b98790693fbd22d1ee355bf9dc6dffdeb7f062ba488a0aee56e7b578",
+            "/usr/local/libexec/libcamera/ecm08-original/raspberrypi_ipa_proxy": "8de531427ee2da44f5966b29b5d8e4632a5094455ac32112bcfca6b9fa0ca05e",
+            "/usr/local/share/libcamera/ipa/rpi/pisp/gc2093.json": "5594b40711b00cfebd639c16dd596672941c6b4393b2809d4737fff6ad52f51e",
+            "/usr/local/share/libcamera/ipa/rpi/pisp/imx675.json": "468ef8ea05e29382f58f8ef2e65429f3b98e94aa666e48b5ca8a361a3cf2fde9",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera.so.0.8.0": "cfc02261dd3222376f1f72d0102645ba301efbfe7a55fc255840060c47bc3c68",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera-base.so.0.8.0": "9cec24df6f73bb7f890f1b2ab22d37aeaed5765468a4c6599a5b9a5b90fd6780",
+            "/usr/local/lib/aarch64-linux-gnu/librpicam_app.so.1.15.0": "5a6c08090e829dde68bb1b0e0605f6825a1aa0add77dcff84d2ce6d20f33d936",
+            "/usr/local/lib/aarch64-linux-gnu/rpicam-apps-preview/egl-preview.so": "4ff5563e37b984897589d3ae0345e0c12790d50340f3c003c47e3790f2194f23"
+          },
+          "must_be_absent": [
+            "/usr/local/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so.sign"
+          ],
+          "check_elf": [
+            "/usr/local/bin/rpicam-hello",
+            "/usr/local/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so",
+            "/usr/local/libexec/libcamera/ecm08-original/raspberrypi_ipa_proxy"
+          ],
+          "resolved": {
+            "libcamera.so.0.8": "/usr/local/lib/aarch64-linux-gnu/libcamera.so.0.8.0",
+            "libcamera-base.so.0.8": "/usr/local/lib/aarch64-linux-gnu/libcamera-base.so.0.8.0"
+          },
+          "app_version": "1.15.0",
+          "version_strings": [
+            "v1.15.0",
+            "v0.8.0+rpt20261104"
+          ],
+          "override_variables": [
+            "LD_LIBRARY_PATH",
+            "LD_PRELOAD",
+            "LIBCAMERA_IPA_MODULE_PATH",
+            "LIBCAMERA_IPA_PROXY_PATH",
+            "LIBCAMERA_IPA_CONFIG_PATH",
+            "LIBCAMERA_RPI_TUNING_FILE",
+            "LIBCAMERA_IPA_FORCE_ISOLATION"
+          ]
+        },
+        "validation": "ECM300 dedicated OF driver. Probe and full-field 60 FPS preview observed with shared 0.8. See the rc5-8+2 board reports for complete package validation.",
+        "coverage": {
+          "imx675": "ECM300 dedicated OF driver. Probe and full-field 60 FPS preview observed with shared 0.8. See the rc5-8+2 board reports for complete package validation."
+        },
+        "runtime_version": "0.8.0",
+        "driver_profiles": {
+          "6.18.60+rpt-rpi-2712": {
+            "imx675": {
+              "product": "ECM300",
+              "sensor": "imx675",
+              "available": true,
+              "hardware_validated": false,
+              "terminal_validated": false,
+              "kernel": "6.18.60+rpt-rpi-2712",
+              "architecture": "aarch64",
+              "overlay_name": "imx675_transcend",
+              "module_name": "imx675",
+              "port": "CSI1",
+              "mode": "2608 x 1964 / RAW10 (active 2592 x 1944)",
+              "files": [
+                {
+                  "source": "payload/ecm3001/6.18.60+rpt-rpi-2712/imx675.ko.xz",
+                  "target": "/lib/modules/6.18.60+rpt-rpi-2712/updates/transcend/imx675.ko.xz",
+                  "sha256": "4a5ab2875a48d8a3e7194fa52511ecd78ce8f6262ed4c50db332e3fd3f59b590",
+                  "mode": 420
+                },
+                {
+                  "source": "payload/ecm3001/6.18.60+rpt-rpi-2712/imx675_transcend.dtbo",
+                  "target": "/boot/firmware/overlays/imx675_transcend.dtbo",
+                  "sha256": "6b5d5af006d391a9b44095b12318e3e716495b5b738b4126cbab93a9575804c8",
+                  "mode": 420
+                }
+              ],
+              "hardware_validation_evidence": "ECM300 dedicated OF driver. Probe and full-field 60 FPS preview observed with shared 0.8. See the rc5-8+2 board reports for complete package validation.",
+              "module_version": "1.0.2-ecm3001",
+              "module_srcversion": "AE82220BCAE1266A3378183",
+              "version_policy": "version_and_srcversion",
+              "link_frequency_hz": 594000000,
+              "lanes": 4,
+              "modes": [
+                {
+                  "id": 0,
+                  "width": 2608,
+                  "height": 1964,
+                  "preview_width": 2592,
+                  "preview_height": 1944,
+                  "bayer": "BGGR10",
+                  "fps": 60,
+                  "max_fps": 60,
+                  "frame_rate_control": "vblank"
+                },
+                {
+                  "id": 1,
+                  "width": 2608,
+                  "height": 1964,
+                  "preview_width": 2592,
+                  "preview_height": 1944,
+                  "bayer": "BGGR10",
+                  "fps": 30,
+                  "max_fps": 60,
+                  "frame_rate_control": "vblank"
+                },
+                {
+                  "id": 2,
+                  "width": 2560,
+                  "height": 1440,
+                  "preview_width": 2560,
+                  "preview_height": 1440,
+                  "bayer": "BGGR10",
+                  "fps": 60,
+                  "max_fps": 60,
+                  "frame_rate_control": "vblank"
+                },
+                {
+                  "id": 3,
+                  "width": 2560,
+                  "height": 1440,
+                  "preview_width": 2560,
+                  "preview_height": 1440,
+                  "bayer": "BGGR10",
+                  "fps": 30,
+                  "max_fps": 60,
+                  "frame_rate_control": "vblank"
+                },
+                {
+                  "id": 4,
+                  "width": 1920,
+                  "height": 1080,
+                  "preview_width": 1920,
+                  "preview_height": 1080,
+                  "bayer": "BGGR10",
+                  "fps": 60,
+                  "max_fps": 60,
+                  "frame_rate_control": "vblank"
+                },
+                {
+                  "id": 5,
+                  "width": 1920,
+                  "height": 1080,
+                  "preview_width": 1920,
+                  "preview_height": 1080,
+                  "bayer": "BGGR10",
+                  "fps": 30,
+                  "max_fps": 60,
+                  "frame_rate_control": "vblank"
+                }
+              ],
+              "chip_id_policy": {
+                "expected": "0x7615",
+                "srcversion": "AE82220BCAE1266A3378183",
+                "source": "imx675-probe-cache"
+              },
+              "source_release": "2026-12-03-ecm3001-6.18.60 (derived from 1.0.1-sensorinfo1 and ECM300-RPI5.git 81bcb344)",
+              "fixed_preview_menu": true,
+              "compatible": "transcend,ecm300-imx675",
+              "of_compatible": "transcend,ecm300-imx675"
+            }
+          }
+        },
+        "preferred_sensors": [],
+        "runtime_type": "Shared system",
+        "auto_install": true
+      }
+    ],
+    "previous_linear4": {
+      "6.18.60+rpt-rpi-2712": [
+        {
+          "module_version": "ecm100-linear4.20261125.1",
+          "module_srcversion": "16D4DE75E13067FD34AA1E2"
+        }
+      ],
+      "6.12.25+rpt-rpi-2712": [
+        {
+          "module_version": "ecm100-linear4.20261125.1",
+          "module_srcversion": "C085A07193D14726BF54F50"
+        }
+      ]
+    },
+    "chip_id_not_read": {
+      "imx675": {
+        "6.18.60+rpt-rpi-2712": {
+          "module_srcversion": "F2AF92DA40C78943503F342",
+          "reason": "IMX675 driver build skips chip identification",
+          "source": "install-package/terminal/engineering/rc5-20261111/sources/candidate_imx675.c:2390"
+        }
+      }
+    }
+  },
   "release_status": "engineering_candidate",
   "partner_release_ready": false,
   "baseline": {
@@ -43,7 +1323,8 @@
           "mode": 420,
           "source": "payload/6.12.25+rpt-rpi-2712/gc2093/gc2093_transcend.dtbo"
         }
-      ]
+      ],
+      "of_compatible": "galaxycore,gc2093"
     },
     "imx675": {
       "product": "ECM300",
@@ -76,7 +1357,13 @@
       "module_srcversion": "F2AF92DA40C78943503F342",
       "version_policy": "srcversion_and_payload",
       "link_frequency_hz": 594000000,
-      "lanes": 4
+      "lanes": 4,
+      "chip_id_policy": {
+        "expected": "0x0576",
+        "reason": "Identification call disabled in this driver build; no per-device probe reading.",
+        "srcversion": "F2AF92DA40C78943503F342"
+      },
+      "of_compatible": "sony,imx675"
     }
   },
   "runtime": {
@@ -158,5 +1445,204 @@
     "restore_on_hardware": false,
     "partner_binary_metadata_review": true,
     "licenses_and_source_offer_review": false
+  },
+  "kernel_targets": {
+    "6.18.60+rpt-rpi-2712": {
+      "baseline": {
+        "model_prefix": "Raspberry Pi 5",
+        "architecture": "aarch64",
+        "kernel": "6.18.60+rpt-rpi-2712",
+        "os_id": "debian",
+        "os_version": "13",
+        "glibc": "2.41",
+        "app_version": "1.14.0"
+      },
+      "profiles": {
+        "gc2093": {
+          "product": "ECM100",
+          "sensor": "gc2093",
+          "available": true,
+          "hardware_validated": false,
+          "terminal_validated": false,
+          "kernel": "6.18.60+rpt-rpi-2712",
+          "architecture": "aarch64",
+          "overlay_name": "gc2093_transcend",
+          "module_name": "gc2093",
+          "module_version": null,
+          "module_srcversion": "CA29E61102520CE872F7BFC",
+          "link_frequency_hz": 660000000,
+          "lanes": 2,
+          "port": "CSI1",
+          "mode": "1928 x 1088 / RAW10",
+          "chip_id": "0x2093",
+          "files": [
+            {
+              "source": "payload/6.18.60+rpt-rpi-2712/gc2093/gc2093.ko.xz",
+              "target": "/lib/modules/6.18.60+rpt-rpi-2712/updates/transcend/gc2093.ko.xz",
+              "sha256": "d23ee01195fbfe9fc95b73a92831dd9fa6899a91f77734139bb891dba38a714e",
+              "mode": 420
+            },
+            {
+              "source": "payload/6.18.60+rpt-rpi-2712/gc2093/gc2093_transcend.dtbo",
+              "target": "/boot/firmware/overlays/gc2093_transcend.dtbo",
+              "sha256": "33522350d564c2d3ff003817d737adf7b76e4a5c9861f127f78448383ba0edd2",
+              "mode": 420
+            }
+          ],
+          "version_policy": "srcversion_and_payload",
+          "hardware_validation_evidence": "Compiled against the exact target headers and symbol versions. Hardware probe/capture on this kernel is not performed.",
+          "build_validation": {
+            "kernel_symbols": 62,
+            "dtbo": "passed_using_raspberrypi_dtmerge"
+          },
+          "of_compatible": "galaxycore,gc2093"
+        },
+        "imx675": {
+          "product": "ECM300",
+          "sensor": "imx675",
+          "available": true,
+          "hardware_validated": false,
+          "terminal_validated": false,
+          "kernel": "6.18.60+rpt-rpi-2712",
+          "architecture": "aarch64",
+          "overlay_name": "imx675_transcend",
+          "module_name": "imx675",
+          "port": "CSI1",
+          "mode": "2608 x 1964 / RAW10 (active 2592 x 1944)",
+          "files": [
+            {
+              "source": "payload/6.18.60+rpt-rpi-2712/imx675/imx675.ko.xz",
+              "target": "/lib/modules/6.18.60+rpt-rpi-2712/updates/transcend/imx675.ko.xz",
+              "sha256": "c29fca65ea75314e0b4997510bb09c44625e259a0dce8af1fb8cb798ec09fa53",
+              "mode": 420
+            },
+            {
+              "source": "payload/6.18.60+rpt-rpi-2712/imx675/imx675_transcend.dtbo",
+              "target": "/boot/firmware/overlays/imx675_transcend.dtbo",
+              "sha256": "54c2ed0e51535682e8b9d3035b1875d61fc1fba89725d543f8acc1c1c9220b32",
+              "mode": 420
+            }
+          ],
+          "hardware_validation_evidence": "Compiled against the exact target headers and symbol versions. Hardware probe/capture on this kernel is not performed.",
+          "module_version": null,
+          "module_srcversion": "F2AF92DA40C78943503F342",
+          "version_policy": "srcversion_and_payload",
+          "link_frequency_hz": 594000000,
+          "lanes": 4,
+          "build_validation": {
+            "kernel_symbols": 59,
+            "dtbo": "passed_using_raspberrypi_dtmerge"
+          },
+          "modes": [
+            {
+              "id": 0,
+              "width": 2608,
+              "height": 1964,
+              "bayer": "BGGR10",
+              "fps": null,
+              "preview_width": 2592,
+              "preview_height": 1944
+            }
+          ],
+          "chip_id_policy": {
+            "expected": "0x0576",
+            "reason": "Identification call disabled in this driver build; no per-device probe reading.",
+            "srcversion": "F2AF92DA40C78943503F342"
+          },
+          "of_compatible": "sony,imx675"
+        }
+      },
+      "runtime": {
+        "available": true,
+        "layout": "isolated-0.7",
+        "stack_id": "gc2093-imx675-c682979b-0.7.2-rc5",
+        "supported_profiles": [
+          "gc2093",
+          "imx675"
+        ],
+        "libcamera_commit": "c682979b50695b93526adb1e66db33743484b63b",
+        "libcamera_version": "0.7.2+rpt20261009-ecm-rc5",
+        "app_soname": "libcamera.so.0.7",
+        "native_dependency_baseline": {
+          "libpisp": "1.7.0",
+          "rpicam_apps": "1.14.0"
+        },
+        "hardware_validated": false,
+        "files": [
+          {
+            "source": "runtime/libcamera-0.7.2/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so",
+            "target": "/usr/local/lib/transcend-ecm/libcamera-0.7.2/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so",
+            "sha256": "9f96ca86fa8d73112c3ce9d23215d86c078dce0a4f569603923526338a95b71e",
+            "mode": 493
+          },
+          {
+            "source": "runtime/libcamera-0.7.2/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so.sign",
+            "target": "/usr/local/lib/transcend-ecm/libcamera-0.7.2/lib/aarch64-linux-gnu/libcamera/ipa/ipa_rpi_pisp.so.sign",
+            "sha256": "bff138a9463c3f437ef93eed469844ebaffb19c933e30e50c437a7ca38bc460b",
+            "mode": 420
+          },
+          {
+            "source": "runtime/libcamera-0.7.2/lib/aarch64-linux-gnu/libcamera-base.so.0.7.2",
+            "target": "/usr/local/lib/transcend-ecm/libcamera-0.7.2/lib/aarch64-linux-gnu/libcamera-base.so.0.7.2",
+            "sha256": "a1c80b1771a39532ffb99d9cdaa841df676d8b000786dc8653126b9f4b899879",
+            "mode": 493
+          },
+          {
+            "source": "runtime/libcamera-0.7.2/lib/aarch64-linux-gnu/libcamera.so.0.7.2",
+            "target": "/usr/local/lib/transcend-ecm/libcamera-0.7.2/lib/aarch64-linux-gnu/libcamera.so.0.7.2",
+            "sha256": "7af84c9817112339a2d0168eca2c0478ec3b7e36a6f4eb95c5236dc8a74302c5",
+            "mode": 493
+          },
+          {
+            "source": "runtime/libcamera-0.7.2/libexec/libcamera/raspberrypi_ipa_proxy",
+            "target": "/usr/local/lib/transcend-ecm/libcamera-0.7.2/libexec/libcamera/raspberrypi_ipa_proxy",
+            "sha256": "69bcace5cb194b037a6a4298082c935c6dd9ad6d3393795a0c9be00a549f525e",
+            "mode": 493
+          },
+          {
+            "source": "runtime/libcamera-0.7.2/share/libcamera/ipa/rpi/pisp/gc2093.json",
+            "target": "/usr/local/lib/transcend-ecm/libcamera-0.7.2/share/libcamera/ipa/rpi/pisp/gc2093.json",
+            "sha256": "5594b40711b00cfebd639c16dd596672941c6b4393b2809d4737fff6ad52f51e",
+            "mode": 420
+          },
+          {
+            "source": "runtime/libcamera-0.7.2/share/libcamera/ipa/rpi/pisp/imx675.json",
+            "target": "/usr/local/lib/transcend-ecm/libcamera-0.7.2/share/libcamera/ipa/rpi/pisp/imx675.json",
+            "sha256": "28e90c640412b2bc2cc96d0c13c063d2569444ed49bb60fc5357faba39817798",
+            "mode": 420
+          },
+          {
+            "target": "/usr/local/lib/transcend-ecm/libcamera-0.7.2/lib/aarch64-linux-gnu/libcamera.so.0.7",
+            "source_symlink": "libcamera.so.0.7.2",
+            "sha256": "7af84c9817112339a2d0168eca2c0478ec3b7e36a6f4eb95c5236dc8a74302c5",
+            "mode": 511
+          },
+          {
+            "target": "/usr/local/lib/transcend-ecm/libcamera-0.7.2/lib/aarch64-linux-gnu/libcamera.so",
+            "source_symlink": "libcamera.so.0.7",
+            "sha256": "7af84c9817112339a2d0168eca2c0478ec3b7e36a6f4eb95c5236dc8a74302c5",
+            "mode": 511
+          },
+          {
+            "target": "/usr/local/lib/transcend-ecm/libcamera-0.7.2/lib/aarch64-linux-gnu/libcamera-base.so.0.7",
+            "source_symlink": "libcamera-base.so.0.7.2",
+            "sha256": "a1c80b1771a39532ffb99d9cdaa841df676d8b000786dc8653126b9f4b899879",
+            "mode": 511
+          },
+          {
+            "target": "/usr/local/lib/transcend-ecm/libcamera-0.7.2/lib/aarch64-linux-gnu/libcamera-base.so",
+            "source_symlink": "libcamera-base.so.0.7",
+            "sha256": "a1c80b1771a39532ffb99d9cdaa841df676d8b000786dc8653126b9f4b899879",
+            "mode": 511
+          },
+          {
+            "source": "runtime/libcamera-0.7.2/00-transcend-ecm-libcamera-0.7.conf",
+            "target": "/etc/ld.so.conf.d/00-transcend-ecm-libcamera-0.7.conf",
+            "sha256": "bcd897057739c6f13eb16d5ddae10f103cfd2db16c3d9b721fb179d8742fe3f8",
+            "mode": 420
+          }
+        ]
+      }
+    }
   }
 }

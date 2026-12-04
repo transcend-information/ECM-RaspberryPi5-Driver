@@ -1,103 +1,25 @@
-Transcend | ECM For Raspberry Pi
-Version: ecm-terminal-0.1.1-rc3
-Status: ENGINEERING CANDIDATE. NOT FOR PARTNER DISTRIBUTION.
+ECM Camera Manager for Raspberry Pi | 0.2.0~rc5-8+2 (internal engineering candidate)
 
-Start
------
-On the Raspberry Pi desktop, open a terminal in this directory:
-    bash install.sh
-The numbered menu provides independent installation, switching, runtime update,
-environment checks, reboot verification, preview/capture and diagnostics.
-Restore remains available by CLI and is hidden from the menu.
-English is the default for new users. Select 9 to choose Traditional Chinese or
-English. Explicitly saved language preferences are retained on upgrade.
-Changes show a plan and require Start; sudo may request administrator credentials.
-The tool does not reboot automatically, unload an active driver, or start a
-camera during an environment check.
+Verify the adjacent .deb.sha256, install the local .deb, then run ecm-camera.
+[1] Install / Switch Camera lists ECM100 and ECM300. The detected camera describes this session. Select the intended product to review its automatic package. [9] lists that product's target kernels, drivers, overlays and libcamera builds. Select a number for Manual, [A] for Automatic, or [B]/Enter to keep the current selection. Only Y in Review applies changes.
+A different target kernel prepares files under /var/lib/transcend-ecm-prepared. Boot that kernel and rerun Install before activation. When changing cameras for the next boot, shut the Pi down before exchanging the camera. Check the result and Report ID in Home > Troubleshoot > Installation Logs.
+System 0.8 reuses a verified installation. ECM100 requires the dual-helper IPA, its GC2093 tuning and worker. ECM300 1.0.0 can use that same installation or the matching company IMX675-only signed IPA, worker and tuning. No system-0.8 runtime files are written by this candidate. Compatibility packages supply libraries, IPA and tuning; activation requires a compatible installed hello/still pair. An unverified runtime stays pending. Fix it and run Install again.
+[2] Preview uses the bound module. ECM100 linear4 offers 1080p60/30 and cropped 720p60/30. The company IMX675 1.0.0 profile offers full field (RAW 2608 x 1964, viewfinder 2592 x 1944), 2560 x 1440 and 1920 x 1080 at automatic frame rate. Driver documentation specifies up to 60 fps. Verify enumeration and capture on the actual sensor. Older IMX675 builds retain their own mode list or system default.
+[3] Troubleshoot provides environment checks, operation logs, backup restore and Sensor Info.
+CLI example: ecm-camera plan --sensor imx675 --target-kernel 6.18.60+rpt-rpi-2712 --runtime-choice imx675-1.0.0-system-08 --json
 
-Scope
------
-ECM100 / GC2093 uses the 660 MHz reference artifacts that captured successfully
-on the reference Pi. Supported driver target: Raspberry Pi 5, aarch64,
-Kernel 6.12.25+rpt-rpi-2712, one camera on CSI1.
-Validated package mode: 1928 x 1088 / RAW10. Current image needs its own test.
-ECM300 / IMX675 is hidden from the interactive sensor selector in rc3. Its CLI
-installation, switching, original Pi driver, DTBO and tuning remain available. The user confirmed capture on 2026-10-01; original artifact hashes were
-matched to the Pi. This module has no version string and is identified using
-SHA256, srcversion and kernel information.
-No 396 MHz stack is included.
-This new installer, Transcend path selection and restore still require hardware
-validation. Debug sections were removed from the candidate libcamera library;
-capture must be checked again. The IPA and its original signature stay paired.
+ECM300 engineering driver 1.0.1-sensorinfo1 is selectable in [9] for 6.18.60+rpt-rpi-2712 with either verified system 0.8 runtime. Auto keeps the existing release priority. Sensor Info reads the four attributes of the currently bound device. A valid 0x0000 is a MISMATCH. Missing or inconsistent probe evidence has no detected value.
+With this driver loaded, Pi mode00/01 request 2592 x 1944 output (2608 x 1964 RAW), mode02/03 request 2560 x 1440 and mode04/05 request 1920 x 1080. Each pair requests 60 and 30 FPS on the same sensor geometry. Enter selects mode00. The Bash integration uses its mode00 for bare rpicam-hello and -t 0. Explicit options take precedence. Check the operation receipt for negotiated RAW/output, app frame cadence, available V4L2 timing controls and release checks. Application cadence needs at least two seconds of consecutive frame messages. All six sustained rates and physical preview require Pi 5 and ECM300 validation.
 
-Steps
------
-1. Run bash install.sh check to inspect the environment.
-2. Run bash install.sh plan to view proposed changes without deployment.
-3. Choose one-click installation: recheck, validate, back up, deploy and verify.
-4. Deployed files do not prove capture; reboot when instructed, then verify.
-5. Run preview or capture and visually check image, colour, brightness/stability.
-6. Power off and disconnect power before changing the physical camera module.
+After you select ECM300 on 6.12.25+rpt-rpi-2712, Auto prefers 1.0.1-sensorinfo1-k612 only when the installed 0.5.2 stack and the supported rpicam-apps 1.7.0 preview library pass verification. [9] keeps both driver choices. For this exact stack, Manager and interactive Bash hello previews use a private library with synchronized request cleanup. It runs only in the preview process. Camera environment overrides and custom configuration files use the system library. Once loaded, modes 00 through 05 request full field, 1440p or 1080p at 60 or 30 FPS. Enter selects full field at 60 FPS. A new interactive Bash can use the same default with rpicam-hello or rpicam-hello -t 0. Explicit camera mode options take precedence. Check Sensor Info and the installation report after reboot.
 
-Differences and existing files
-------------------------------
-Matching artifacts may be retained. Changed or unknown artifacts are listed and
-scheduled for backup and replacement. Matching bytes without an installation
-receipt are reported as an unknown installation origin.
-Ordinary version differences are warnings. An unsuitable architecture/kernel,
-missing files, incompatible ABI, busy camera, unsupported boot conflict or
-checksum failure blocks the affected installation step. Diagnostics remain usable.
-Switching changes boot configuration only when the target stack is complete.
-The independent libcamera update uses the same paired runtime and validation.
-This candidate requires an existing ABI-compatible libcamera/rpicam application.
-A full offline rpicam-apps and operating-system dependency installer for a clean
-system is not yet included.
+On Bookworm the Manager recognizes the X/EGL window from rpicam-apps 1.7. The camera may remain enumerated by idle desktop media services after a preview closes. The Manager checks their process identity, original device handles and current camera graph before reporting release. Close active camera clients before retrying a busy preview.
 
-Locations
----------
-Driver: /lib/modules/<kernel>/updates/transcend/gc2093.ko.xz
-Overlay: /boot/firmware/overlays/gc2093_transcend.dtbo
-Boot: /boot/firmware/config.txt and managed include settings
-Runtime: /usr/local/lib, libexec and share targets listed in manifest.json
-Backups: /var/backups/ecm-terminal/<backup ID>
-Receipts: /var/lib/transcend-ecm/receipts
-System logs: /var/lib/transcend-ecm/logs
-User logs: ~/.local/state/transcend-ecm/logs
-Default diagnostic output: ~/ECM-Reports
-Default photo output: ~/Pictures/ECM
+Opening the Manager runs a fresh four-step check. A live installer holds the write lock. You can still review a plan and use read-only checks. Use [R] to recheck an interrupted operation or [U] to review restoration of its original backup. Confirm a reviewed operation before it writes.
+Manager and CLI test previews allow 15 seconds for the first matching frame and window. Once live, preview continues until closed. In a new interactive Bash after a verified installation, rpicam-hello and libcamera-hello share the Manager default when the two commands identify the same executable. An explicit sensor mode takes precedence.
 
-Diagnostics and restore
------------------------
-    bash install.sh diagnose
-For access to system-managed records:
-    sudo bash install.sh diagnose --output /home/<user>/ECM-Reports
-Routine logs retain the latest 20 operations within 20 MiB. Diagnostic collection
-has time and size limits, with explicit partial/missing/permission status.
-The ZIP contains comparisons, identities, boot information and redacted errors.
-Photos, project source, private keys, full home directories, full environment
-variables and backup contents are excluded by default.
-Restore accepts an ID produced by this tool; reboot when instructed.
-Later external file modifications stop restore for review.
+On 6.12.25+rpt-rpi-2712, ECM100 r2 previews now use the same private request cleanup fix as ECM300 when the installed 0.5.2 files, hello executable and 1.7.0 library match. Explicit sensor modes retain their arguments. The driver, timing and system libraries are unchanged.
 
-Commands
---------
-    bash install.sh check --lang en
-    bash install.sh check --details
-    bash install.sh plan --sensor gc2093
-    bash install.sh verify
-    bash install.sh test --kind preview
-    bash install.sh test --kind capture
-    sudo bash install.sh install --sensor gc2093 --yes
-    sudo bash install.sh update-runtime --sensor gc2093 --yes
-    sudo bash install.sh restore --backup <backup-ID> --yes
---yes skips the operator prompt only; checks and blockers still apply.
+On 6.18.60+rpt-rpi-2712, after selecting ECM300, Auto prefers IMX675 1.0.2-ecm3001 only if the exact shared 0.8 stack is installed and verified. [9] retains the older sets. The new overlay uses transcend,ecm300-imx675. A competing module for the selected OF alias blocks activation. After reboot, before preview, the Manager checks the bound sensor's enabled CSI-2 metadata link. It corrects only the known idle 16384-to-3260 mismatch and verifies both receiver pads. Busy, unknown or unverifiable links must be checked before retrying.
 
-Distribution and licensing
---------------------------
-The ZIP excludes sensor C/C++, DTS and libcamera engineering source. Installer
-scripts remain readable. Binary distribution is not protection from reverse
-engineering, and DTBO files can be decompiled.
-The licenses directory contains retrieved license texts. Component licensing,
-corresponding-source arrangements and internal approval must be completed before
-external distribution; this candidate does not claim an exemption.
-Engineering and partner release gates are separate in manifest.json.
+Installation Logs retain failures separately from ordinary reports. Each group holds up to 20 reports and 20 MiB. Open a report by number or ID. Save diagnostics before older records in the same group rotate.
