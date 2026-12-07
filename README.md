@@ -11,10 +11,12 @@ ECM Camera Manager runs on Raspberry Pi 5 with a **64-bit ARM operating system (
 
 ### System and camera configurations verified with this release
 
-| Platform and operating system | Kernel release | Camera model | Image sensor | libcamera runtime |
+| Platform and operating system | Kernel release | Camera model | Image sensor | libcamera build |
 |---|---|---|---|---|
-| Raspberry Pi 5 · Bookworm (arm64) | `6.12.25+rpt-rpi-2712` | ECM100 | GC2093 | Compatibility 0.5.2 |
-| Raspberry Pi 5 · Trixie (arm64) | `6.18.60+rpt-rpi-2712` | ECM300 | IMX675 | Shared system 0.8 |
+| Raspberry Pi 5 · Bookworm (arm64) | `6.12.25+rpt-rpi-2712` | ECM100 | GC2093 | `v0.5.2+99-bfd68f78-dirty` |
+| Raspberry Pi 5 · Trixie (arm64) | `6.18.60+rpt-rpi-2712` | ECM300 | IMX675 | `v0.8.0+rpt20261104+dirty` |
+
+The Bookworm configuration uses the **compatibility runtime**. The package includes libcamera libraries and tuning files and uses compatible camera applications installed on the Pi. The Trixie configuration uses the **shared system runtime**, which relies on matching libcamera components already installed on the Pi.
 
 Check the architecture and running kernel in a terminal on the Pi.
 
@@ -23,7 +25,7 @@ uname -m
 uname -r
 ```
 
-`uname -m` should return `aarch64`. To load a precompiled driver, the full release string from `uname -r` must match the driver's target kernel. Compatibility packages include libcamera libraries and camera tuning files and use compatible camera applications installed on the Pi. The shared system 0.8 package uses matching camera components already installed on the Pi.
+`uname -m` should return `aarch64`. To load a precompiled driver, the full release string from `uname -r` must match the driver's target kernel.
 
 ## 2. Camera models, packages and preview modes
 
