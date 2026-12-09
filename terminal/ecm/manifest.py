@@ -180,6 +180,26 @@ def load_manifest(bundle, verify=True):
     for option in data.get('manager', {}).get('runtimes', []):
         if not re.fullmatch(r'[a-z0-9][a-z0-9.-]*', option['id']):
             raise ValueError('Invalid package choice')
+        if 'official_gc2093' in option:
+            from . import official_runtime
+            entries = option['official_gc2093']
+            expected = official_runtime.GC_FILES
+            if (option['id'] != 'system-08' or option['kernels'] != [official_runtime.GC_KERNEL]
+                    or 'gc2093' not in option['sensors'] or len(entries) != len(expected)
+                    or {e['target']: e['sha256'] for e in entries} != expected):
+                raise ValueError('Invalid ECM100 official userspace extension')
+            for entry in entries:
+                if entry.get('source') != 'runtime/official-0.8/' + Path(entry['target']).name:
+                    raise ValueError('Unexpected source for ECM100 official userspace extension')
+                _entry(bundle, entry, set(expected), verify)
+        if 'official_tuning' in option:
+            from . import ecm300_preview, official_runtime
+            entry = option['official_tuning']
+            if (option['id'] != ecm300_preview.CHOICE or option['kernels'] != [ecm300_preview.KERNEL]
+                    or option['sensors'] != ['imx675'] or 'source' not in entry
+                    or entry['sha256'] != official_runtime.DIGEST):
+                raise ValueError('Invalid ECM300 official tuning target')
+            _entry(bundle, entry, {official_runtime.TUNING}, verify)
         for kernel in option['kernels']:
             if (kernel, option['id']) in pairs or kernel not in {data['baseline']['kernel'], *targets}:
                 raise ValueError('Ambiguous or unknown package target')

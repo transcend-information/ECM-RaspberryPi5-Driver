@@ -1,0 +1,13 @@
+[Unit]
+Description=Apply or verify the selected Transcend ECM camera environment
+After=local-fs.target systemd-modules-load.service
+Before=display-manager.service
+RequiresMountsFor=/boot/firmware /var/lib
+ConditionPathExists=/var/lib/transcend-ecm-prepared/selected.json
+
+[Service]
+Type=oneshot
+WorkingDirectory=/usr/lib/transcend-ecm-terminal
+ExecStart=/usr/bin/python3 -E -s -B -m ecm.install_target
+UMask=0022
+TimeoutStartSec=4min

@@ -18,7 +18,7 @@ class SelectedManifest(dict):
         self.catalog = copy.deepcopy(catalog)
 
 
-def select_target(manifest, kernel, choice=None):
+def select_target(manifest, kernel, choice=None, *, sensor=None):
     catalog = manifest.catalog if isinstance(manifest, SelectedManifest) else manifest
     if not catalog.get('kernel_targets'):
         return manifest
@@ -29,6 +29,7 @@ def select_target(manifest, kernel, choice=None):
         data.update(targets[kernel])
     if choice is None and isinstance(manifest, SelectedManifest) and manifest['selection']['requested_kernel'] == kernel:
         choice = manifest['selection'].get('choice')
+        sensor = sensor or manifest['selection'].get('runtime_sensor')
     if choice:
         option = next((row for row in data['manager']['runtimes']
                        if row['id'] == choice and kernel in row['kernels']), None)
@@ -42,14 +43,19 @@ def select_target(manifest, kernel, choice=None):
         data['profiles'].update(option.get('driver_profiles', {}).get(kernel, {}))
         if option.get('host'):
             data['baseline']['app_version'] = option['host']['app_version']
-            data['runtime'] = {**option['host'], 'stack_id': choice, 'files': [],
+            data['runtime'] = {**option['host'], 'stack_id': choice,
+                               'files': [option['official_tuning']] if 'official_tuning' in option else [],
                                'supported_profiles': option['sensors'], 'available': True}
+        if sensor == 'gc2093' and option.get('official_gc2093'):
+            data['runtime']['files'] = option['official_gc2093']
     selected = data['baseline']['kernel']
     data['selection'] = {'requested_kernel': kernel, 'target_kernel': selected,
                          'supported': kernel == default_kernel or kernel in targets,
                          'catalog_sha256': digest(catalog)}
     if choice:
         data['selection']['choice'] = choice
+        if sensor and option.get('official_gc2093') and sensor == 'gc2093':
+            data['selection']['runtime_sensor'] = sensor
     return SelectedManifest(data, catalog)
 
 
@@ -62,6 +68,9 @@ def catalog_entries(manifest):
     for driver in catalog.get('manager', {}).get('linear4', {}).values():
         result.extend(driver['files'])
     for option in catalog.get('manager', {}).get('runtimes', []):
+        result.extend(option.get('official_gc2093', []))
+        if 'official_tuning' in option:
+            result.append(option['official_tuning'])
         for profiles in option.get('driver_profiles', {}).values():
             for profile in profiles.values():
                 result.extend(profile['files'])
@@ -73,7 +82,7 @@ def package_view(catalog, kernel, choice, sensor):
                    if row['id'] == choice and kernel in row['kernels'] and sensor in row['sensors']), None)
     if option is None:
         raise ValueError('No such target package for ' + sensor)
-    view = select_target(catalog, kernel, choice)
+    view = select_target(catalog, kernel, choice, sensor=sensor)
     view['selection']['package_target'] = sensor
     return view
 

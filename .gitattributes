@@ -4,3 +4,5 @@ terminal/runtime/** -text
 *.deb binary
 *.png binary
 terminal/tools/requests-lock.patch -whitespace
+# Preserve the checksum of the supplied CRLF tuning file.
+terminal/runtime/official-0.8/imx675.json whitespace=trailing-space,space-before-tab,cr-at-eol

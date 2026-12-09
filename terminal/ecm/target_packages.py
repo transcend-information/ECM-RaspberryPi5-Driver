@@ -58,7 +58,7 @@ def runtime_assessment(bundle, manifest, snapshot, root, runner):
         return False, 'Camera runtime environment overrides are active.'
     if manifest['runtime'].get('host_files'):
         host = actual.get('host_runtime') or {}
-        return bool(host.get('ready')), host.get('reason', 'System runtime not verified.')
+        return bool(host.get('ready') or host.get('deployable')), host.get('reason', 'System runtime not verified.')
     try:
         if actual.get('runtime_payload_matches'):
             _runtime_check(manifest, snapshot, root, runner)

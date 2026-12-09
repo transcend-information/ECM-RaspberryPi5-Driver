@@ -1,171 +1,143 @@
 # Transcend ECM Camera Installer for Raspberry Pi 5
 
-Use ECM Camera Manager to install or switch drivers for Transcend ECM100 and ECM300 camera modules on Raspberry Pi 5. From the Manager, you can preview live video, check the sensor ID and restore a previous camera configuration. The Debian package includes precompiled drivers and device tree overlays.
+ECM Camera Manager installs and switches drivers for Transcend ECM100 and ECM300 camera modules on Raspberry Pi 5. It provides live preview, sensor identification, installation logs and backup recovery. The arm64 Debian package includes precompiled kernel modules and device tree overlays.
 
-- **First installation or camera change** — From Home, select `[1] Install / Switch Camera`, choose your camera model and review the recommended package.
-- **Driver already active** — From Home, select `[2] Preview`. Press **Enter** for the default mode or enter a mode number to start the preview.
+- **First installation or camera change** — From Home, choose `[1] Install / Switch Camera`, then select the camera model and installation environment.
+- **Driver already active** — From Home, choose `[2] Preview` and press **Enter** to open the default mode.
 
 ## 1. Supported platforms
 
-ECM Camera Manager runs on Raspberry Pi 5 with a **64-bit ARM operating system (arm64)**. Live preview requires a graphical desktop. The package includes precompiled drivers for the two kernel releases listed below.
+ECM Camera Manager supports Raspberry Pi 5 running 64-bit Raspberry Pi OS (arm64). Live preview requires a graphical desktop.
 
-### System and camera configurations verified with this release
+### Verified system and camera configurations
+
+Both configurations below completed installation with `0.2.0~rc6-5`, an ordinary reboot and a live preview test.
 
 | Platform and operating system | Kernel release | Camera model | Image sensor | libcamera build |
 |---|---|---|---|---|
-| Raspberry Pi 5 · Bookworm (arm64) | `6.12.25+rpt-rpi-2712` | ECM100 | GC2093 | `v0.5.2+99-bfd68f78-dirty` |
-| Raspberry Pi 5 · Trixie (arm64) | `6.18.60+rpt-rpi-2712` | ECM300 | IMX675 | `v0.8.0+rpt20261104+dirty` |
+| Raspberry Pi 5 · Bookworm (arm64) | `6.12.25+rpt-rpi-2712` | ECM300 | IMX675 | `v0.5.2+99-bfd68f78-dirty` |
+| Raspberry Pi 5 · Trixie (arm64) | `6.18.60+rpt-rpi-2712` | ECM100 | GC2093 | `v0.8.0+rpt20261104` |
 
-The Bookworm configuration uses the **compatibility runtime**. The package includes libcamera libraries and tuning files and uses compatible camera applications installed on the Pi. The Trixie configuration uses the **shared system runtime**, which relies on matching libcamera components already installed on the Pi.
-
-Check the architecture and running kernel in a terminal on the Pi.
+Run these commands in a terminal on the Pi. The architecture should be `aarch64`. To use the selected driver, the full running kernel release must match its target release.
 
 ```bash
 uname -m
 uname -r
 ```
 
-`uname -m` should return `aarch64`. To load a precompiled driver, the full release string from `uname -r` must match the driver's target kernel.
+## 2. Camera models and preview modes
 
-## 2. Camera models, packages and preview modes
-
-### Choose a package by camera model
-
-From Home, select `[1] Install / Switch Camera`, then select the camera model you want to install.
-
-```text
-[1] ECM100 (GC2093)
-[2] ECM300 (IMX675)
-[B] Back
-```
-
-The Manager recommends a package for the selected model, running kernel and libcamera environment. On the **Review** page, select `[9] Change target package` to view the available packages and choose one manually. Press `Y` to apply the displayed plan.
-
-### Camera specifications and preview settings
-
-| Camera model | Image sensor | Interface | Maximum preview resolution | Target FPS at that resolution |
+| Camera model | Image sensor | Interface | Maximum preview resolution | Frame rates at that resolution |
 |---|---|---|---|---|
-| ECM100 | GC2093 | MIPI CSI-2 (2 data lanes) | 1080p · 1920 × 1080 | 60 / 30 |
-| ECM300 | IMX675 | MIPI CSI-2 (4 data lanes) | 5 MP · 2592 × 1944 | 60 / 30 |
+| ECM100 | GC2093 | MIPI CSI-2 (2 data lanes) | 1080p · 1920 × 1080 | 60 / 30 FPS |
+| ECM300 | IMX675 | MIPI CSI-2 (4 data lanes) | 5 MP · 2592 × 1944 | 60 / 30 FPS |
 
-The **ECM100 four-mode driver** offers 1080p and 720p. The **ECM300 six-mode driver** offers 5 MP, QHD and 1080p. Each resolution is available at 60 or 30 FPS. Both drivers default to **mode00**, which requests the camera's highest preview resolution at 60 FPS. See the [preview mode reference](docs/resolutions.md) for mode numbers, fields of view and settings available with earlier drivers.
+ECM100 offers four preview modes across 1080p and 720p. ECM300 offers six across 5 MP, QHD and 1080p. For the output dimensions, frame rate and field of view of each mode, see the [preview mode reference](docs/resolutions.md).
 
 ### Camera connection
 
-Shut down the Raspberry Pi and disconnect power before changing the camera or ribbon cable. Connect either camera to the port labeled **CAM/DISP 1** on the Raspberry Pi 5.
+Shut down the Pi and disconnect power before changing the camera or ribbon cable. Connect the camera to the Pi 5 port labeled **CAM/DISP 1**.
 
 ## 3. Installation and preview
 
 ### Step 1. Install the Debian package
 
-If you received a `.tar.gz` archive, right-click it, select **Extract Here** and open the extracted folder.
+Download the [arm64 Debian package](terminal/releases/v0.2.0-rc6-5/transcend-ecm-terminal_0.2.0~rc6-5_arm64.deb) and its [SHA-256 checksum](terminal/releases/v0.2.0-rc6-5/transcend-ecm-terminal_0.2.0~rc6-5_arm64.deb.sha256). If you received a `.tar.gz` archive, right-click it, select **Extract Here** and open the extracted folder.
 
-Right-click the `.deb` file, select **Package Install** and follow the prompts. On some desktops, **Package Install** appears under **Open With**.
+Right-click the `.deb` file, select **Package Install** and follow the prompts. Some desktops list **Package Install** under **Open With**.
 
 <details>
 <summary><strong>Verify and install from a terminal</strong></summary>
 
-Place the `.deb` and its matching `.deb.sha256` file in the same folder. Open a terminal there and run the following commands. Installation starts only if the SHA-256 check passes.
+Place the `.deb` and its matching `.deb.sha256` file in the same folder. Open a terminal there and run the commands below. Installation starts when the checksum check passes.
 
 ```bash
-sha256sum -c transcend-ecm-terminal_0.2.0~rc5-8+2_arm64.deb.sha256 &&
-sudo apt install ./transcend-ecm-terminal_0.2.0~rc5-8+2_arm64.deb
+sha256sum -c transcend-ecm-terminal_0.2.0~rc6-5_arm64.deb.sha256 &&
+sudo apt install ./transcend-ecm-terminal_0.2.0~rc6-5_arm64.deb
 ```
 
 </details>
 
 ### Step 2. Open ECM Camera Manager
 
-Select **Accessories → ECM For Raspberry Pi** from the Raspberry Pi menu. You can also open the desktop shortcut of the same name or run `ecm-camera` in a terminal.
+Choose **Accessories → ECM For Raspberry Pi** from the Raspberry Pi menu, open the **ECM For Raspberry Pi** desktop shortcut, or run `ecm-camera` in a terminal.
 
-![The Raspberry Pi Accessories menu highlights ECM For Raspberry Pi.](docs/images/00-open-manager-k612.png)
+![ECM For Raspberry Pi in the Accessories menu](docs/images/00-open-manager-k612.png)
 
-*Figure 1. Opening ECM For Raspberry Pi from the Raspberry Pi menu on kernel 6.12.25.*
+Home shows the detected camera, running kernel, libcamera build and **System Check** result. The Home, camera selection, environment selection and installation result screenshots show rc6-4 with ECM100 on Bookworm.
 
-The Manager checks the environment each time it starts. Home shows the camera model, MIPI connection, running kernel, libcamera version and **System Check** result.
-
-![The Manager home screen shows an ECM300 on CAM1 and the running kernel and libcamera versions.](docs/images/01-home.png)
-
-*Figure 2. The Manager home screen. The following steps use ECM300 on kernel 6.18.60.*
+![Manager Home showing ECM100 and the system status](docs/images/01-home.png)
 
 ### Step 3. Select the camera model
 
-From Home, select `[1] Install / Switch Camera`. **Detected camera** shows the camera the Manager currently detects. Enter `1` for ECM100 or `2` for ECM300 to open the Review page.
+From Home, choose `[1] Install / Switch Camera`. **Detected camera** shows which camera the system currently recognizes. Enter `1` to select ECM100 or `2` to select ECM300.
 
-![The camera selection page lists ECM100 (GC2093) and ECM300 (IMX675).](docs/images/02-select-camera.png)
+![Camera model menu with ECM100 and ECM300](docs/images/02-select-camera.png)
 
-*Figure 3. Selecting the camera model to install.*
+### Step 4. Select the installation environment
 
-### Step 4. Review and apply the camera package
+After you select the camera, the Manager shows **Running kernel** and **Active libcamera**, followed by the installation environments available for that model.
 
-On the **Review** page, check the camera model, target kernel, driver, device tree overlay and libcamera runtime. **What happens next** lists the planned changes and indicates whether you need to restart the Pi.
+```text
+Home → [1] Install / Switch Camera → Select camera model → Select environment
+```
 
-![The Review page shows the target package for ECM300.](docs/images/03-review-installed.png)
+**Enter the target environment number and press Enter to start installation.** Pressing Enter on an empty line keeps the menu open. Press `B` to return to camera selection. Authorize the installation if prompted.
 
-*Figure 4. Review the ECM300 package and press `Y` to apply it.*
+![ECM100 installation environment menu with the running kernel and available choices](docs/images/03-select-environment.png)
 
-| Key | Action |
-|---|---|
-| `9` | Open the package list and select a package manually. |
-| `B` | Return to camera selection. |
-| `Y` | Apply the current installation plan. |
-| `N` or Enter | Cancel this installation. |
-
-If the target kernel differs from the running kernel, the Manager prepares the files for that target. Boot the target kernel, then run **Install / Switch Camera** again to complete installation.
+The Manager records differences between the current environment and the selected target in the installation log. It backs up existing files before replacing them.
 
 ### Step 5. Check the installation result
 
-The Manager checks the environment again after installation. Follow the on-screen result and keep the **Report ID** to look up the operation. If the installation creates a backup, keep the **Backup ID** for recovery.
+Follow the action for the result shown. Keep the **Report ID** to look up the operation and the **Backup ID** to restore the backup.
 
-| On-screen message | Next step |
+| Installation result | Next step |
 |---|---|
-| `Installed` · `Restart required` | Restart the Pi, then reopen the Manager. |
-| `Already installed` · `Restart not required` | Open Preview. |
+| `Installed` · `Restart required` | Restart the Pi into the selected kernel, then run `ecm-camera verify`. |
+| `Already installed` · `Restart not required` · `Runtime verified` | The installed configuration passed verification. Open Preview. |
+| `Runtime pending` | Read the reason in the installation report and check which components the selected camera and environment require. |
+| `waiting_for_kernel` | Boot the selected kernel on the same system. The boot service applies the prepared configuration automatically. If it reports `restart_target_kernel`, restart into that kernel once more. |
 
-Run `ecm-camera verify` in a terminal to check that the loaded driver matches the installed package.
+In this example, the existing ECM100 driver already matches the selected environment.
 
-To check the sensor ID, open `[3] Troubleshoot → [5] Sensor Info`. **Chip ID** shows the value read by the driver during device initialization. `MATCH` means the reading matches the expected ID. `Not read` means there is no confirmed reading.
+![ECM100 installation result showing that the driver passed verification and no restart is required](docs/images/06-install-result.png)
+
+If you select an environment for a different kernel, install that kernel separately if needed and confirm that the next ordinary boot will use its full release. After reboot, run `uname -r` and `ecm-camera verify`.
+
+To check the sensor identity, open **[3] Troubleshoot → [5] Sensor Info**. **Chip ID** shows the value the driver read during initialization. `MATCH` means that reading matches the expected ID.
 
 ### Step 6. Start a preview
 
-From Home, select `[2] Preview`. Enter a mode number to open the preview window, or press **Enter** for the default **mode00**.
+From Home, choose **[2] Preview**. Press **Enter** to open the default mode, `mode00`, or enter another mode number. Closing the preview window returns you to the mode list.
 
-![The ECM300 preview menu lists six combinations of resolution and frame rate.](docs/images/04-preview-modes.png)
+```text
+Home → [2] Preview → Select mode → Live preview
+```
 
-*Figure 5. In the ECM300 preview menu, press Enter for mode00 at 2592 × 1944 and 60 FPS.*
+![ECM300 Preview menu showing the six available modes](docs/images/04-preview-modes.png)
 
-Click **×** to close the preview. The Manager checks that the camera has been released and returns to the mode list.
-
-| Key | Action |
-|---|---|
-| Enter | Open mode00. |
-| Mode number | Preview at the selected resolution and frame rate. |
-| `S` | Use the system preview defaults. |
-| `B` | Return to Home. |
-
-#### Preview from a terminal
-
-With Bash integration enabled, open a new interactive Bash terminal. Run `rpicam-hello` or `libcamera-hello` to use mode00 for the active camera. Explicit mode arguments take precedence.
-
-Add `-t 0` to keep the preview running. Press **Ctrl+C** to stop.
+You can also start a preview from a new interactive Bash terminal.
 
 ```bash
-rpicam-hello -t 0
+rpicam-hello
 ```
+
+Both entry points default to `mode00`. **ECM100 opens at 1920 × 1080 at 60 FPS. ECM300 opens at 2592 × 1944 at 60 FPS.**
 
 ## 4. Troubleshooting
 
 | Symptom | What to do |
 |---|---|
-| Camera not detected | Check the camera model, ribbon cable and **CAM/DISP 1** connection. Open **Troubleshoot → Sensor Info** to check the driver and chip ID. |
-| Home shows `record_access_restricted` | The installation record requires elevated access. Check **System Check** and **Camera Device** on Home for the current environment and camera status. |
-| Preview options differ from the mode reference | Check the loaded driver version. With an earlier GC2093 driver, press `S` to use the system preview defaults. |
-| Installation shows `Busy` | Wait for the active installation to finish, then return to Review and apply the package. |
-| Home reports an unfinished update | Select `[R] Recheck` and follow the prompts to resume installation or restore the original backup. |
-| Camera busy or preview blank | Close the application using the camera, check that the graphical desktop is available, then retry from the mode list. |
-| The previous driver is still active | If the installation result shows **Restart required**, restart the Pi and run `ecm-camera verify`. |
-| You need to restore a previous camera configuration | Open **Troubleshoot → Restore backup** and select the matching Backup ID. |
+| Camera not detected | Check the camera model, ribbon cable and **CAM/DISP 1** connection. Open **Troubleshoot → Sensor Info** to check the bound driver and chip ID. |
+| Home shows `record_access_restricted` | The installation record requires elevated access. **System Check** and **Camera Device** show the system and camera status available to the current account. |
+| Installation shows `Busy` | Let the current installation finish, then select the camera and target environment again. |
+| Home reports an unfinished update | Select `[R] Recheck` and follow the prompts to resume recovery or restore the original backup. |
+| Camera busy or preview blank | Close other previews using the camera, check that the graphical desktop is available, then retry from the mode list. |
+| The previous driver is still active | Check the running kernel with `uname -r`, follow the restart prompt and run `ecm-camera verify`. |
+| Bash reports `Segmentation fault` after closing the ECM300 preview window on Trixie | During rc6-4 testing, one manual close exited with status `139`. A repeat manual close and the default timeout both exited successfully. |
+| You need to restore a previous configuration | Open **Troubleshoot → Restore backup** and select the matching Backup ID. If a cross-kernel installation has already taken effect on the target kernel, restore the target-side activation backup first, then the original preparation backup. |
 
-To look up an operation, open `[3] Troubleshoot → [2] Installation Logs` and enter its Report ID.
+To look up an operation, open **[3] Troubleshoot → [2] Installation Logs** and enter its Report ID.
 
 [Preview mode reference](docs/resolutions.md) · [Repository and package structure](docs/structure.md) · [Changelog](CHANGELOG.md)

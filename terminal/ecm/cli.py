@@ -391,7 +391,10 @@ def verification_choice(catalog, kernel, sensor, rows, root=Path('/')):
 
 
 def verify(manifest, sensor):
-    report = scan(manifest, sensor, "verify")
+    return verification_report(manifest, sensor, scan(manifest, sensor, "verify"))
+
+
+def verification_report(manifest, sensor, report):
     p = manifest["profiles"][sensor]
     m, boot = report.get("module", {}), report.get("boot", {})
     actual = report.get("actual", {})
@@ -723,8 +726,17 @@ def main(argv=None):
                         return 0
                 if sensor:
                     args.sensor = sensor
-                rows = manager.options(bundle, catalog, sensor, installed_only=not installing) if sensor else []
-                if installing:
+                fixed_install = args.command == 'install' or (args.command == 'plan' and args.action == 'install')
+                rows = manager.options(bundle, catalog, sensor, installed_only=not installing) if sensor and not fixed_install else []
+                if fixed_install:
+                    from .install_target import target
+                    from .catalog import package_view
+                    if not args.target_kernel:
+                        raise ValueError('Install requires --target-kernel. Select the full kernel release.')
+                    picked = target(sensor, args.target_kernel)
+                    if args.runtime_choice not in ('auto', picked['id']):
+                        raise ValueError('This environment has a fixed runtime: ' + picked['id'])
+                elif installing:
                     from . import target_packages
                     from .catalog import package_view
                     kernel = args.target_kernel or platform.release()
@@ -737,11 +749,11 @@ def main(argv=None):
                     picked = verification_choice(catalog,platform.release(),sensor,rows)
                 else:
                     picked = manager.choose(rows, args.runtime_choice)
-                args.runtime_decision = {'policy': args.runtime_choice, 'candidates': rows,
+                args.runtime_decision = {'policy': 'selected-environment' if fixed_install else args.runtime_choice, 'candidates': rows,
                                          'selected': picked['id'] if picked else None}
                 if picked:
                     manifest = (package_view(catalog, picked['kernel'], picked['id'], sensor) if installing else
-                                select_target(catalog, platform.release(), picked['id']))
+                                select_target(catalog, platform.release(), picked['id'], sensor=sensor))
                     if installing:
                         args.target_kernel = picked['kernel']
                         args.runtime_decision['target'] = picked

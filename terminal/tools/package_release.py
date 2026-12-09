@@ -149,7 +149,10 @@ def _payload_type(source, target, data):
     elif name in {"gc2093.json", "imx675.json"}:
         if path.parts[0] != "runtime":
             raise ValueError("Tuning must be under runtime/")
-        if b"\r" in data:
+        from ecm import official_runtime
+        original_ecm300 = (source == 'runtime/official-0.8/imx675.json' and target == official_runtime.TUNING
+                           and _digest(data) == official_runtime.DIGEST)
+        if b"\r" in data and not original_ecm300:
             raise ValueError("Tuning payload must already use LF; do not alter its verified hash")
         try:
             if not isinstance(json.loads(data.decode("utf-8")), dict):

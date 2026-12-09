@@ -61,6 +61,9 @@ def checked_environment(bundle, catalog, view, app):
 
 def preview_environment(app, camera='0'):
     """Return a child-only environment. Driver choice follows the live binding."""
+    from . import official_runtime
+    if platform.release() == official_runtime.GC_KERNEL:
+        return official_runtime.gc_environment(app, camera)
     if (platform.release() != KERNEL or platform.machine() != 'aarch64'
             or Path(app).name not in ('rpicam-hello', 'libcamera-hello')):
         return None

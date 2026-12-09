@@ -9,6 +9,7 @@ import errno
 import json
 import os
 from pathlib import Path
+from .official_runtime import TUNING, GC_IPA, GC_TUNING
 import re
 import stat
 import tempfile
@@ -24,7 +25,7 @@ OLD_END = "# END camera-installer managed camera"
 DEFAULT_ROOTS = ("/boot", "/lib/modules", "/usr/lib/modules", "/usr/local/lib",
                  "/usr/local/libexec", "/usr/local/share/libcamera",
                  "/etc/depmod.d", "/etc/modprobe.d", "/etc/ld.so.conf.d", "/var/lib/transcend-ecm",
-                 "/var/lib/transcend-ecm-prepared")
+                 "/var/lib/transcend-ecm-prepared", TUNING, GC_IPA, GC_TUNING)
 
 
 class TransactionError(RuntimeError):
@@ -181,7 +182,9 @@ def _policy(allowed_roots):
 def _target(value, roots, fixture):
     path = _absolute(value)
     _check_parents(path, permit_lib_alias=not fixture)
-    if not any(path != root and _inside(path, root) for root in roots):
+    # The PiSP directory belongs to libcamera. Authorize only our one tuning file.
+    if not any((path == root if root.name in {Path(p).name for p in (TUNING, GC_IPA, GC_TUNING)}
+                else path != root and _inside(path, root)) for root in roots):
         raise ValueError("Target is outside allowed deployment directories: " + str(path))
     resolved = path.parent.resolve() / path.name
     if not any(_inside(resolved, root.resolve()) for root in roots):

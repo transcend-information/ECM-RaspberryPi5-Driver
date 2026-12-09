@@ -52,3 +52,12 @@ The ECM build serializes completed_requests_.clear() with queueRequest()
 using completed_requests_mutex_. It labels the build ECM requests-lock.1.
 Enabled previews: EGL, DRM, Qt. The private hello library omits libav encoding.
 System camera libraries and other rpicam executables retain their original paths.
+
+ECM300 environment 2 includes the PiSP imx675.json from ECM300-RPI5 commit 81bcb344, ecm300-rpi5-20261113.tar.gz, rootfs/usr/local/share/libcamera/ipa/rpi/pisp/imx675.json (SHA-256 468ef8ea05e29382f58f8ef2e65429f3b98e94aa666e48b5ca8a361a3cf2fde9). Raspberry Pi OS applications, libraries, IPA, worker and plugins for the distribution provider are supplied by the OS.
+
+ECM100 Raspberry Pi OS 0.8 extension
+runtime/official-0.8/ipa_rpi_pisp.so and gc2093.json are the ECM
+shared-libcamera08 dual-helper candidate and GC2093 PiSP tuning from
+the 2026-11-25 GC2093 integration. The host distribution supplies the
+camera applications, libcamera, proxy worker and original signed PiSP IPA.
+See manifest.json for the two delivered artifact hashes.

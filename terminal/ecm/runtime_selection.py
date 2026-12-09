@@ -9,6 +9,17 @@ from .catalog import select_target
 
 
 def check_host(runtime, root, runner):
+    company = _company_host(runtime, root, runner)
+    if not runtime.get('files') or company['ready']:
+        return company
+    from . import official_runtime
+    official = official_runtime.check(runtime, root, runner)
+    if not official['deployable']:
+        official['reason'] += ' | Shared runtime: ' + company['reason']
+    return official
+
+
+def _company_host(runtime, root, runner):
     root = Path(root)
     def fail(reason):
         return {'ready': False, 'reason': reason, 'changes': []}
@@ -89,7 +100,7 @@ def candidates(bundle, catalog, kernel, sensor, inspect, *, installed_only=False
         row = {'id': spec['id'], 'label': spec['label'], 'kind': 'System' if 'host' in spec else 'Compatibility',
                'ready': False, 'installed': False, 'verification_scope': spec.get('validation')}
         try:
-            view = select_target(catalog, kernel, spec['id'])
+            view = select_target(catalog, kernel, spec['id'], sensor=sensor)
             from .manifest import verify_choice
             verify_choice(bundle, view, sensor)
             report = inspect(view, sensor, 'check')

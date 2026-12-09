@@ -14,7 +14,7 @@ from ecm.manifest import load_manifest
 from tools.package_release import _members, _release_gate, _safe_regular, _text, MAX_TEXT_BYTES
 
 PACKAGE = "transcend-ecm-terminal"
-VERSION = "0.2.0~rc5-8+2"
+VERSION = "0.2.0~rc6-5"
 PREFIX = "usr/lib/" + PACKAGE
 
 
@@ -28,12 +28,12 @@ def prepare(bundle, stage, engineering):
     files = {PREFIX + "/" + name: value for name, value in members.items()}
     for source, target, mode in (
         ("packaging/ecm-camera", "usr/bin/ecm-camera", 0o755),
+        ("packaging/debian/ecm-selected-target.service", "usr/lib/systemd/system/ecm-selected-target.service", 0o644),
+        ("packaging/debian/ecm-selected-target-generator", "usr/lib/systemd/system-generators/ecm-selected-target-generator", 0o755),
         ("packaging/terminal-hello", PREFIX + "/terminal-hello", 0o755),
         ("packaging/terminal-hello.bash", PREFIX + "/terminal-hello.bash", 0o644),
         ("packaging/debian/ecm-for-raspberry-pi.desktop", "usr/share/applications/transcend-ecm-terminal.desktop", 0o644),
         ("packaging/DEB_USAGE_zh-TW.txt", "usr/share/doc/" + PACKAGE + "/DEB_USAGE_zh-TW.txt", 0o644),
-        ("docs/QUICK_START_en.txt", "usr/share/doc/" + PACKAGE + "/QUICK_START_en.txt", 0o644),
-        ("docs/QUICK_START_zh-TW.txt", "usr/share/doc/" + PACKAGE + "/QUICK_START_zh-TW.txt", 0o644),
     ):
         files[target] = (_text(_safe_regular(bundle, source, MAX_TEXT_BYTES), source), mode)
     icon = "packaging/icons/transcend-ecm-camera.png"
@@ -61,7 +61,7 @@ def prepare(bundle, stage, engineering):
     )
     files["DEBIAN/md5sums"] = (checksums.encode(), 0o644)
     # The allowlist intentionally contains no maintainer scripts, boot targets,
-    # live modules, live runtime, services, apt hooks or legacy package paths.
+    # live modules, live runtime, apt hooks or legacy package paths.
     for relative, (data, mode) in files.items():
         path = stage / relative
         path.parent.mkdir(parents=True, exist_ok=True)

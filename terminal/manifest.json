@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "release_id": "ecm-terminal-0.2.0-rc5-8+2",
+  "release_id": "ecm-terminal-0.2.0-rc6-5",
   "manager": {
     "linear4": {
       "6.18.60+rpt-rpi-2712": {
@@ -254,7 +254,21 @@
           "imx675": "Module and DTBO verified offline. This IMX675 target package: hardware probe and preview pending."
         },
         "runtime_version": "0.8.0",
-        "runtime_type": "Shared system"
+        "runtime_type": "Shared system",
+        "official_gc2093": [
+          {
+            "source": "runtime/official-0.8/gc2093.json",
+            "target": "/usr/share/libcamera/ipa/rpi/pisp/gc2093.json",
+            "sha256": "5594b40711b00cfebd639c16dd596672941c6b4393b2809d4737fff6ad52f51e",
+            "mode": 420
+          },
+          {
+            "source": "runtime/official-0.8/ipa_rpi_pisp.so",
+            "target": "/usr/lib/transcend-ecm-camera/gc2093-0.8/ipa/ipa_rpi_pisp.so",
+            "sha256": "00504da7df5c395a254f9c12e07349ca1a7cb459f618867264f77d9f18dd152f",
+            "mode": 420
+          }
+        ]
       },
       {
         "id": "imx675-1.0.0-company-08",
@@ -1083,7 +1097,7 @@
       },
       {
         "id": "imx675-ecm3001-system-08",
-        "label": "libcamera 0.8.0 / IMX675 1.0.2-ecm3001 (shared system)",
+        "label": "ECM300 libcamera 0.8 (shared or Raspberry Pi OS)",
         "kernels": [
           "6.18.60+rpt-rpi-2712"
         ],
@@ -1254,7 +1268,13 @@
         },
         "preferred_sensors": [],
         "runtime_type": "Shared system",
-        "auto_install": true
+        "auto_install": true,
+        "official_tuning": {
+          "source": "runtime/official-0.8/imx675.json",
+          "target": "/usr/share/libcamera/ipa/rpi/pisp/imx675.json",
+          "sha256": "468ef8ea05e29382f58f8ef2e65429f3b98e94aa666e48b5ca8a361a3cf2fde9",
+          "mode": 420
+        }
       }
     ],
     "previous_linear4": {

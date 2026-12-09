@@ -556,9 +556,20 @@ def inspect_environment(manifest, sensor="gc2093", action="check", root=Path("/"
 
     actual["applications"] = select_applications(reader.exists)
     if runtime.get('host_files'):
-        from .runtime_selection import optional_still
+        from .runtime_selection import check_host, optional_still
+        observed = check_host(runtime, root, runner)
         actual['applications'] = {'hello': runtime['hello'] if reader.exists(runtime['hello']) else None,
-                                  'still': optional_still(runtime, reader, root, runner)}
+                                  'still': None}
+        if observed.get('provider') == 'raspberry-pi-os':
+            from . import official_runtime
+            actual['applications']['hello'] = official_runtime.APP if observed.get('deployable') else None
+            if observed.get('ready') and reader.exists('/usr/bin/rpicam-still'):
+                still_spec = dict(runtime, hello=official_runtime.APP,
+                                  resolved={name: official_runtime.LIB + name for name in official_runtime.LIBRARIES},
+                                  version_strings=['v1.15.', 'v0.8.0'])
+                actual['applications']['still'] = optional_still(still_spec, reader, root, runner)
+        else:
+            actual['applications']['still'] = optional_still(runtime, reader, root, runner)
     elif manifest.get('selection', {}).get('choice'):
         from .runtime_selection import compatibility_apps
         actual['applications'] = compatibility_apps(runtime, reader, root, runner)
@@ -629,14 +640,23 @@ def inspect_environment(manifest, sensor="gc2093", action="check", root=Path("/"
         add("WARN", "RUNTIME_ENVIRONMENT_OVERRIDES", "目前工作階段有影像載入路徑覆寫；需另外確認實际配套。紀錄只保留變數名稱。",
             "This session overrides camera runtime loading; effective paths need additional verification. Only variable names are recorded.",
             evidence={"names": actual["runtime_override_names"]})
-    if actual.get("runtime_payload_matches") and not actual["runtime_resolution_matches"]:
+    if not runtime.get("host_files") and actual.get("runtime_payload_matches") and not actual["runtime_resolution_matches"]:
         add("WARN", "RUNTIME_RESOLUTION_UNCONFIRMED", "磁碟成品符合，但程式實際解析的 libcamera 身分尚未符合。",
             "Disk artifacts match, but the application's resolved libcamera identity is not confirmed.",
             evidence={"app": actual["app"], "libraries": actual["libraries"]})
 
     if runtime.get('host_files'):
-        from .runtime_selection import check_host
-        observed = check_host(runtime, root, runner)
+        if (action == 'verify' and observed.get('provider') == 'raspberry-pi-os'
+                and observed['ready'] and module.get('bindings') and module.get('loaded_identity_matches')):
+            from .mode_preview import camera_index
+            listing = official_runtime.list_camera(observed['hello'], sensor, runner, 15, root=root, kernel=kernel)
+            probes['official_camera_enumeration'] = {k: listing.get(k) for k in ('returncode','missing','timed_out')}
+            try:
+                if listing['returncode']:
+                    raise ValueError('Distribution hello could not enumerate the camera')
+                camera_index(listing['stdout'] + '\n' + listing['stderr'], sensor)
+            except ValueError as exc:
+                observed = dict(observed, ready=False, reason=str(exc))
         actual.update(host_runtime=observed, runtime_payload_matches=observed['ready'],
                       runtime_resolution_matches=observed['ready'], app_abi_matches=observed['ready'])
         if not observed['ready']:

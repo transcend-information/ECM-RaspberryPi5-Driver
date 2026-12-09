@@ -228,7 +228,8 @@ def ipa_workers():
 def start(app, sensor, observed, mode, runner=common.run, launch=preview, *, progress=None):
     if not os.environ.get('WAYLAND_DISPLAY') and not os.environ.get('DISPLAY'):
         raise ValueError('Open the Manager in a desktop terminal to use Preview')
-    listing = runner([app, '--list-cameras'], timeout=12)
+    from . import official_runtime
+    listing = official_runtime.list_camera(app, sensor, runner, 12)
     if listing['returncode'] != 0:
         raise ValueError('Camera enumeration failed: ' + listing['stderr'][-800:])
     index = camera_index(listing['stdout'] + '\n' + listing['stderr'], sensor)
@@ -255,7 +256,7 @@ def start(app, sensor, observed, mode, runner=common.run, launch=preview, *, pro
             pass
     run = launch(args, on_line=live.observe, ready=live.ready, on_ready=read_timing if controlled else None)
     evidence = measure(run, mode)
-    reopened = runner([app, '--list-cameras'], timeout=12)
+    reopened = official_runtime.list_camera(app, sensor, runner, 12)
     try:
         available = reopened['returncode'] == 0 and camera_index(reopened['stdout'] + '\n' + reopened['stderr'], sensor) == index
     except ValueError:

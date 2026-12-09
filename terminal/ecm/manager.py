@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import __version__, cli, common, deploy, mode_preview, sensor_info, terminal_preview, preflight, update_state
 from .catalog import select_target, package_view
-from . import diagnostics, ecm300_preview, hello_runtime, target_packages
+from . import install_target, diagnostics, ecm300_preview, hello_runtime, target_packages
 from .runtime_selection import candidates, choose
 
 
@@ -22,12 +22,20 @@ def ask(text='Select: '):
     return input(text).strip().lower()
 
 
+RULE = '-' * 47
+
+
+def menu_divider():
+    print(RULE)
+    print()
+
+
 def page(breadcrumb):
     if sys.stdin.isatty() and sys.stdout.isatty() and os.environ.get('TERM') != 'dumb':
         print('\x1b[2J\x1b[H', end='')
-    print('-----------------------------------------------')
+    print(RULE)
     print(breadcrumb)
-    print('-----------------------------------------------')
+    print(RULE)
 
 
 def show(value):
@@ -98,33 +106,6 @@ def model_name(sensor):
     return {'gc2093': 'ECM100 (GC2093)', 'imx675': 'ECM300 (IMX675)'}.get(sensor, 'Not identified')
 
 
-def change_package(rows, automatic, manual, running, active_version, sensor):
-    product = model_name(sensor).split()[0]
-    page(f'Home > Install / Switch Camera > {product} > Change target package')
-    current = manual or automatic
-    number = rows.index(current) + 1 if current in rows else None
-    print('Install target     ', model_name(sensor))
-    print('Running kernel     ', running)
-    print('Active libcamera   ', active_version or 'Not verified')
-    print('Current selection  ', f'[{number}]' if number else 'None', '(Manual)' if manual else '(Automatic)')
-    print('-----------------------------------------------')
-    for index, row in enumerate(rows, 1):
-        print(f"[{index}] Kernel {row['kernel']}")
-        print('    Sensor driver  ', sensor.upper(), '/', row['identity'])
-        print('    Overlay        ', row['overlay'])
-        print(f"    libcamera        {row['version']} ({row['kind']})")
-    print('[A] Use automatic selection')
-    print('[B] Back to review')
-    while True:
-        key = ask('Select target package (Enter = keep current): ')
-        if key == 'a':
-            return None
-        if key in ('b', ''):
-            return manual
-        if key.isdecimal() and len(key) <= 3 and 1 <= int(key) <= len(rows):
-            return rows[int(key) - 1]
-
-
 def run_reviewed(bundle, sensor, selected, plan):
     command = 'update-runtime' if plan['action'] == 'runtime' else plan['action']
     argv = [sys.executable, '-B', str(bundle / 'launcher.py'), command, '--sensor', sensor,
@@ -145,173 +126,78 @@ def run_reviewed(bundle, sensor, selected, plan):
     return child.returncode == 0, receipt
 
 
-def describe_target(plan, selected, recovery):
-    sensor = selected['sensor']
-    print('Target kernel      ', selected['kernel'])
-    print('Sensor driver      ', sensor.upper(), '/', selected['identity'])
-    print('Overlay            ', selected['overlay'])
-    print(f"libcamera           {selected['version']} ({selected['kind']})")
-    print('Validation coverage:', selected['coverage'])
-    print('What happens next')
-    if plan['prepare_only']:
-        print('Prepare files for the target kernel only. Current boot, module index and camera runtime stay active.')
-        print('Boot the target kernel and run Install again to review activation.')
-    else:
-        print('Next boot camera:', model_name(sensor))
-        if plan['detected_sensor'] and sensor != plan['detected_sensor']:
-            print('This session keeps the detected camera. Shut down before changing the module, then power on.')
-        print('Restart:', 'Required for activation.' if plan['needs_reboot'] else 'Not required.')
-    if plan['runtime_pending']:
-        print('Runtime pending:', plan['runtime_pending'])
-    if recovery and recovery.get('backup'):
-        print('Retain original backup:', recovery['backup'])
-    elif plan['entries']:
-        print('Back up affected files before writing.')
-    for change in plan['changes']:
-        print(' ', change['operation'], change['target'])
-    if not plan['entries']:
-        print('No file changes planned. Verify the installed target.')
-    for item in plan['findings']:
-        if item['severity'] == 'BLOCK':
-            print(item['code'], common.message(item, 'en'))
-
-
-def independent_runtime(bundle, view, selected, detected, primary_result):
-    sensor = selected['sensor']
-    if detected and detected != sensor:
-        return primary_result
-    report = cli.scan(view, sensor, 'runtime')
-    actual = report['actual']
-    if (actual.get('architecture') != view['baseline']['architecture'] or
-            not str(actual.get('model') or '').startswith(view['baseline']['model_prefix']) or
-            update_state.observe().get('status') in ('busy', 'incomplete', 'unavailable')):
-        return primary_result
-    plan = deploy.make_plan(bundle, view, sensor, 'runtime', report)
-    if plan['blocked'] or not plan['entries']:
-        return primary_result
-    page('Home > Install / Switch Camera > Review independent runtime update')
-    print(primary_result)
-    print('Driver and boot configuration retained. Review runtime changes:')
-    for change in plan['changes']:
-        print(' ', change['operation'], change['target'])
-    if ask('Apply runtime only? [Y/N] (Enter = No): ') != 'y':
-        return primary_result
-    ok, receipt = run_reviewed(bundle, sensor, selected, plan)
-    item = log('runtime', sensor, result='completed' if ok else 'failed', selection=selected,
-               runtime_validation=receipt, error=receipt.get('detail') or receipt.get('error'), quiet=True)
-    outcome = 'Independent runtime updated.' if ok else 'Independent runtime failed.'
-    return primary_result + ' ' + outcome + ' ' + report_note(item)
-
-
 def install(bundle, catalog, recovery=None):
+    snapshot = cli.scan(catalog, 'auto')
+    actual = snapshot['actual']
     while True:
-        snapshot = cli.scan(catalog, 'auto')
-        detected = snapshot['sensor_state'].get('active_sensor')
-        running = snapshot['actual']['kernel']
-        active_version = snapshot['actual'].get('libcamera_version')
         if recovery:
             sensor = recovery['sensor']
         else:
             page('Home > Install / Switch Camera > Select camera model')
-            print('Detected camera:', model_name(detected))
+            print('Detected camera:', model_name(snapshot['sensor_state'].get('active_sensor')))
+            print(RULE)
             print('[1] ECM100 (GC2093)')
             print('[2] ECM300 (IMX675)')
             print('[B] Back')
             key = ask('Select camera model: ')
-            if key in ('', 'b'):
+            if key == 'b':
                 return None
-            sensor = {'1':'gc2093', '2':'imx675'}.get(key)
-            if sensor is None:
+            sensor = {'1': 'gc2093', '2': 'imx675'}.get(key)
+            if not sensor:
                 continue
-        rows = target_packages.choices(catalog, sensor, running, options(bundle, catalog, sensor))
-        automatic = target_packages.recommendation(rows, running)
-        manual = None
-        if recovery:
-            manual = next((r for r in rows if r['kernel'] == recovery.get('target_kernel', recovery.get('kernel'))
-                           and r['id'] == recovery['choice']), None)
-            if not manual or recovery.get('manifest') != common.sha256(bundle / 'manifest.json'):
-                item = log('recovery', sensor, result='blocked', backup_id=recovery.get('backup'),
-                           error='Interrupted package identity differs; use original Manager or restore backup.')
-                return 'Use the original Manager or restore the original backup. ' + report_note(item)
-        elif not automatic:
-            manual = change_package(rows, automatic, manual, running, active_version, sensor)
         while True:
-            selected = manual or automatic
-            page('Home > Install / Switch Camera > ' + model_name(sensor).split()[0] + ' > Review')
-            print('Detected camera    ', model_name(detected))
-            print('Install target     ', model_name(sensor))
-            print('Running kernel     ', running)
-            print('Active libcamera   ', active_version or 'Not verified')
-            print('Current selection  ', f'[{rows.index(selected)+1}]' if selected else 'None',
-                  '(Manual)' if manual else '(Automatic)')
-            plan = None
-            if selected:
-                view = package_view(catalog, selected['kernel'], selected['id'], sensor)
-                action = recovery['action'] if recovery else 'install'
-                report = cli.scan(view, sensor, action)
-                plan = deploy.make_plan(bundle, view, sensor, action, report)
-                describe_target(plan, selected, recovery)
-            else:
-                print('No matching automatic package. Select a target package to review.')
-            print('[B] Back' if recovery else '[9] Change target package  [B] Back')
-            key = ask('Apply this plan? [Y/N] (Enter = No): ')
-            if key == '9' and not recovery:
-                manual = change_package(rows, automatic, manual, running, active_version, sensor)
-                continue
+            page('Home > Install / Switch Camera > ' + model_name(sensor) + ' > Select environment')
+            print('Running kernel    :', actual.get('kernel') or 'Unknown')
+            print('Active libcamera  :', actual.get('libcamera_version') or 'Unknown')
+            print(RULE)
+            print()
+            for number, (kernel, version, _) in enumerate(install_target.ENVIRONMENTS, 1):
+                print(f'[{number}] {kernel} / libcamera {version}')
+            print()
+            print('[B] Back')
+            key = ask('Select environment to install: ')
             if key == 'b':
                 if recovery:
                     return None
                 break
-            if key in ('', 'n'):
-                return operation_result('install', sensor, 'cancelled', 'Installation cancelled. Existing setup retained.', selection=selected)
-            if key != 'y':
+            if key not in ('1', '2'):
                 continue
-            writer = update_state.observe()
-            if writer.get('status') in ('busy', 'unavailable'):
-                reason = ('An ECM operation holds the installation lock. Retry after it finishes.' if writer['status'] == 'busy'
-                          else 'Cannot verify the update record. Recheck or inspect diagnostics.')
-                return operation_result('install', sensor, 'blocked', reason, error=reason, selection=selected)
-            if not plan or plan['blocked']:
-                item = log('install', sensor, selection=selected, result='blocked', findings=(plan or {}).get('findings', []))
-                result = 'Installation was not applied. Review the findings. ' + report_note(item)
-                if selected and not recovery and selected['kernel'] == running:
-                    return independent_runtime(bundle, view, selected, detected, result)
-                return result
-            # Recompute the conditional recommendation under sudo and require the reviewed fingerprint.
-            decision = selected
-            if not manual and not recovery and selected['id'] in (hello_runtime.CHOICE, ecm300_preview.CHOICE):
-                decision = dict(selected, id='auto')
-            ok, receipt = run_reviewed(bundle, sensor, decision, plan)
-            if receipt.get('cancelled'):
-                return operation_result('install', sensor, 'cancelled', receipt['error'], selection=selected)
-            details = dict(selected=selected['id'], target=selected, policy='manual' if manual else 'auto',
-                           running_kernel=running, detected_sensor=detected, runtime_pending=plan['runtime_pending'])
-            item = log('install', sensor, result='completed' if ok else 'failed', selection=details,
-                       findings=plan['findings'], runtime_validation=receipt, changes=plan['changes'],
-                       error=receipt.get('detail') or receipt.get('error'), quiet=True)
-            if not ok:
-                result = 'Installation failed. ' + str(receipt.get('detail') or receipt.get('error') or '')
-            elif plan['prepare_only']:
-                result = ('Files prepared for ' + selected['kernel'] + '. Current camera: ' + model_name(detected)
-                          + '. Activation pending. Boot the target kernel and run Install again.')
-            else:
-                if receipt.get('resumed_original_backup'):
-                    result = f"Update resumed. {len(receipt['changes'])} file change(s) this time."
-                else:
-                    result = 'Installed.' if receipt.get('changes') else 'Already installed.'
-                result += ' Target: ' + model_name(sensor)
-                result += '. Current session: ' + model_name(detected) + '. Next boot camera: ' + model_name(sensor) + '.'
-                result += ' Restart required.' if receipt.get('needs_reboot') else ' Restart not required.'
-                result += ' Runtime pending: ' + plan['runtime_pending'] if plan['runtime_pending'] else ' Runtime verified.'
-                result += ' Preview: Pending hardware check.'
-                enable = (not plan['runtime_pending'] and
-                          (selected['kind'] in ('Shared system', 'Company system') or selected.get('terminal_hello')) and
-                          os.geteuid() != 0 and Path(bundle).resolve() == terminal_preview.INSTALLED)
-                result += terminal_install_note(enable)
-            result += ' ' + report_note(item)
-            if not ok and not recovery and selected['kernel'] == running:
-                return independent_runtime(bundle, view, selected, detected, result)
-            return result
+            kernel = install_target.ENVIRONMENTS[int(key)-1][0]
+            selected = install_target.target(sensor, kernel)
+            if recovery and (recovery.get('manifest') != common.sha256(bundle / 'manifest.json') or
+                             recovery.get('choice') != selected['id'] or recovery.get('target_kernel') != kernel):
+                return operation_result('install', sensor, 'blocked', 'Select the original environment or restore its backup.')
+            return install_environment(bundle, catalog, selected, actual)
+
+
+def install_environment(bundle, catalog, selected, actual):
+    sensor = selected['sensor']
+    view = package_view(catalog, selected['kernel'], selected['id'], sensor)
+    report = cli.scan(view, sensor, 'install')
+    plan = deploy.make_plan(bundle, view, sensor, 'install', report)
+    values = install_target.environment_values(actual, view, selected)
+    for key, value in values['target'].items():
+        print(f"{key}: actual {values['actual'][key] or 'unknown'} / target {value}")
+    fields = dict(selection=selected, actual=actual, comparison=values, findings=plan['findings'])
+    if plan['blocked']:
+        reason = ', '.join(f['code'] for f in plan['findings'] if f['severity'] == 'BLOCK')
+        return operation_result('install', sensor, 'blocked', 'Installation blocked. ' + reason, error=reason, **fields)
+    ok, receipt = run_reviewed(bundle, sensor, selected, plan)
+    fields['runtime_validation'] = receipt
+    if not ok:
+        reason = receipt.get('detail') or receipt.get('error') or str(receipt.get('findings', 'Unknown error'))
+        return operation_result('install', sensor, 'failed', 'Installation failed. ' + reason, error=reason, **fields)
+    if plan['prepare_only']:
+        message = 'Files prepared for ' + selected['kernel'] + '. Activation pending until the target kernel boots.'
+    else:
+        changed = [e for e in receipt.get('changes', []) if e['component'] != 'selection']
+        message = ('Installed.' if changed else 'Already installed.') + (' Restart required.' if receipt['needs_reboot'] else ' Restart not required.')
+        message += (' Runtime pending: ' + plan['runtime_pending']) if plan['runtime_pending'] else ' Runtime verified.'
+    if receipt.get('backup_id'):
+        message += ' Backup ID: ' + receipt['backup_id'] + '.'
+    if os.geteuid() != 0 and Path(bundle).resolve() == terminal_preview.INSTALLED:
+        message += terminal_install_note(True)
+    return operation_result('install', sensor, 'completed', message, backup_id=receipt.get('backup_id'), **fields)
 
 
 def current(bundle, catalog, progress=lambda message: None):
@@ -345,7 +231,7 @@ def current(bundle, catalog, progress=lambda message: None):
         return (matching, row['id'] == remembered or bool(runtime and target['runtime']['stack_id'] == runtime))
     selected = max(ready, key=preference, default=None)
     if selected:
-        view = select_target(catalog, platform.release(), selected['id'])
+        view = select_target(catalog, platform.release(), selected['id'], sensor=sensor)
         report = cli.scan(view, sensor)
     progress('[3/4] Reading the bound camera and linear RAW modes ...')
     observed = mode_preview.inventory(sensor, report['sensor_state'].get('bindings', {}).get(sensor, []))
@@ -386,9 +272,12 @@ def preview_page(bundle, catalog):
         qualified = mode_preview.profile_matches(profile, report['module'])
         if sensor == 'imx675' and not fixed and not qualified:
             modes = []
-        print('Camera:', label(sensor), '| libcamera:', selected['label'] if selected else 'Unavailable')
+        print('Camera    :', label(sensor))
+        print('libcamera :', selected['label'] if selected else 'Unavailable')
         if last:
             print('Last preview:', last)
+        print(RULE)
+        print()
         if modes:
             for mode in modes:
                 w, h = mode_preview.output_size(mode) if fixed else (mode['width'], mode['height'])
@@ -398,7 +287,9 @@ def preview_page(bundle, catalog):
                 print('Four-mode driver unavailable. Use [S] for system default preview.')
         elif sensor == 'imx675':
             print('No matching IMX675 mode on the loaded driver. Using system default.')
-        print('[S] System default preview  [B] Back')
+        print()
+        print('[S] System default preview')
+        print('[B] Back')
         default = str(modes[0]['id']) if modes else 's'
         key = ask('Select mode [' + default.upper() + ']: ') or default
         if key == 'b':
@@ -553,6 +444,13 @@ def home(args, bundle, catalog):
                         print('  Bound endpoint :', connector, '|', f'{count} lanes' if count else 'Lanes not verified')
             print('Max. Resolution  :', f"{largest['width']} x {largest['height']} (driver RAW{largest['bits']})" if largest else 'Not verified')
             print('Package Status   :', report.get('management', {}).get('status', 'Installation not verified'))
+            try:
+                activation = install_target.summary()
+                if activation:
+                    print('Selected target  :', activation['target']['kernel'], activation['target']['sensor'],
+                          '|', activation['status'], '| Report ID:', activation['report_id'] or 'pending')
+            except (OSError, KeyError, ValueError) as exc:
+                print('Selected target  : Cannot inspect activation record:', exc)
             print('System')
             for name, field in [('Platform','model'), ('OS','os_name'), ('Kernel','kernel'), ('libcamera','libcamera_version')]:
                 print(' ', name.ljust(16), ':', actual.get(field) or 'Not verified')
@@ -575,6 +473,7 @@ def home(args, bundle, catalog):
                 else:
                     print('Update status    : Cannot inspect the installation status.', status.get('error', ''))
                     print('Original records retained. Recheck or inspect Troubleshoot before making changes.')
+            menu_divider()
             key = ask(shortcut+'[1] Install / Switch Camera\n[2] Preview\n[3] Troubleshoot\n[0] Exit\nSelect: ')
             if key == '0':
                 return 0

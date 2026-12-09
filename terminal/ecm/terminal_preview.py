@@ -7,7 +7,7 @@ import stat
 import sys
 from pathlib import Path
 
-from . import ecm300_preview, common, environment, hello_runtime, mode_preview
+from . import ecm300_preview, common, environment, hello_runtime, mode_preview, official_runtime
 from .catalog import package_view
 from .manifest import load_manifest
 
@@ -35,7 +35,8 @@ def default_args(app, catalog, kernel, *, root=Path('/'), runner=common.run):
     options = [r for r in catalog['manager']['runtimes'] if kernel in r['kernels']
                and (r.get('terminal_hello') or {}).get('app') == app]
     shared_app = runtime and runtime['host']['hello'] == app
-    if not options and not shared_app:
+    distro_app = app == official_runtime.APP and kernel == ecm300_preview.KERNEL
+    if not options and not shared_app and not distro_app:
         return [], ''
     state = environment.detect_sensor_state(catalog, root)
     sensor = state['active_sensor']
@@ -52,7 +53,17 @@ def default_args(app, catalog, kernel, *, root=Path('/'), runner=common.run):
             if mode_preview.profile_matches(view['profiles'][sensor], loaded):
                 compat = option
                 break
-    if not compat and not shared_app:
+    if distro_app:
+        choice = {'gc2093': 'system-08', 'imx675': ecm300_preview.CHOICE}.get(sensor)
+        if not choice:
+            return [], ''
+        view = package_view(catalog, kernel, choice, sensor)
+        if not mode_preview.profile_matches(view['profiles'][sensor], loaded):
+            return [], ''
+        qualified = official_runtime.check(view['runtime'], root, runner)
+        if not qualified['ready']:
+            return [], qualified['reason']
+    if not compat and not shared_app and not distro_app:
         return [], ''
     if not mode_preview.profile_matches(profile, loaded):
         return [], 'The loaded sensor driver has no matching Manager mode 0.'
@@ -75,10 +86,11 @@ def default_args(app, catalog, kernel, *, root=Path('/'), runner=common.run):
         except (OSError, RuntimeError, ValueError) as exc:
             return [], str(exc)
     host = compat['terminal_hello'] if compat else runtime['host']
-    version = runner([app, '--version'], timeout=5)
-    if version['returncode'] or not all(v in version['stdout'] + version['stderr'] for v in host['version_strings']):
-        return [], 'The system application/runtime version differs.'
-    listing = runner([app, '--list-cameras'], timeout=10)
+    if not distro_app:
+        version = runner([app, '--version'], timeout=5)
+        if version['returncode'] or not all(v in version['stdout'] + version['stderr'] for v in host['version_strings']):
+            return [], 'The system application/runtime version differs.'
+    listing = official_runtime.list_camera(app, sensor, runner, 10, root=root, kernel=kernel)
     cameras = listing['stdout'] + '\n' + listing['stderr']
     if listing['returncode'] or len(re.findall(r'^\s*\d+\s*:\s*\S+.*?\[', cameras, re.M)) != 1:
         return [], 'The runtime did not enumerate exactly one camera.'

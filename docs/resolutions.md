@@ -1,6 +1,6 @@
 # Preview mode reference
 
-The loaded driver determines which preview modes are available. The FPS values below are requested frame rates. Check the operation log for measured rates.
+The loaded driver determines which preview modes are available. The FPS values below are requested frame rates. The Manager operation log records the measured rate for your preview.
 
 ## ECM100 · GC2093 r2
 
@@ -28,7 +28,9 @@ The loaded driver determines which preview modes are available. The FPS values b
 
 The six Raspberry Pi settings pair each of three RAW sizes with 60 or 30 FPS. The highest setting in this release is **5 MP at 60 FPS**.
 
-## Older drivers
+## Previously installed drivers
+
+These entries describe Preview when an earlier driver is already loaded. See the [environment table](../README.md#selectable-environments) for the choices available during installation.
 
 | Loaded driver | Preview behavior |
 |---|---|

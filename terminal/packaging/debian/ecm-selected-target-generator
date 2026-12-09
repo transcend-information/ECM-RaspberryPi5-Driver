@@ -1,0 +1,5 @@
+#!/bin/sh
+# The generator receives the normal unit output directory as its first argument.
+set -eu
+mkdir -p "$1/multi-user.target.wants"
+ln -sf /usr/lib/systemd/system/ecm-selected-target.service "$1/multi-user.target.wants/ecm-selected-target.service"
