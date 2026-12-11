@@ -9,16 +9,16 @@ ECM Camera Manager installs and switches drivers for Transcend ECM100 and ECM300
 
 ECM Camera Manager supports Raspberry Pi 5 running 64-bit Raspberry Pi OS (arm64). Live preview requires a graphical desktop.
 
-### Verified system and camera configurations
+### Verified system configurations
 
-Both configurations below completed installation with `0.2.0~rc6-5`, an ordinary reboot and a live preview test.
+Installer version `0.2.0~rc6-5` was tested on the following systems.
 
-| Platform and operating system | Kernel release | Camera model | Image sensor | libcamera build |
-|---|---|---|---|---|
-| Raspberry Pi 5 · Bookworm (arm64) | `6.12.25+rpt-rpi-2712` | ECM300 | IMX675 | `v0.5.2+99-bfd68f78-dirty` |
-| Raspberry Pi 5 · Trixie (arm64) | `6.18.60+rpt-rpi-2712` | ECM100 | GC2093 | `v0.8.0+rpt20261104` |
+| Platform and operating system | Kernel release | libcamera build |
+|---|---|---|
+| Raspberry Pi 5 · Bookworm (arm64) | `6.12.25+rpt-rpi-2712` | `v0.5.2+99-bfd68f78-dirty` |
+| Raspberry Pi 5 · Trixie (arm64) | `6.18.60+rpt-rpi-2712` | `v0.8.0+rpt20261104` |
 
-Run these commands in a terminal on the Pi. The architecture should be `aarch64`. To use the selected driver, the full running kernel release must match its target release.
+Run these commands on the Pi to confirm the `aarch64` architecture and compare the full running kernel release with the table above.
 
 ```bash
 uname -m
